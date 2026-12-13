@@ -1,11 +1,12 @@
 import {
-  categoryNames,
   dateLabel,
+  extraFacts,
   feeNames,
   timeLabel,
   type RecruitInput,
   visibilityNames,
 } from '../../shared/model'
+import { useCategoryName } from '../../shared/categories'
 import { Icon } from '../../shared/ui/Icon'
 
 type Facts = Omit<RecruitInput, 'contacts'>
@@ -18,6 +19,8 @@ export function TeamFacts({
   confirmed: number
   showIcons?: boolean
 }) {
+  const name = useCategoryName(team.category)
+  const extra = extraFacts(team)
   const facts = [
     ['活动时间', timeLabel(team), 'calendar'],
     ['活动地点', team.location || (team.location_type === 'ONLINE' ? '线上' : ''), 'pin'],
@@ -34,7 +37,7 @@ export function TeamFacts({
   return (
     <div className="stack">
       <div className="inline wrap">
-        {[categoryNames[team.category], visibilityNames[team.visibility], ...(team.tags || [])]
+        {[name, visibilityNames[team.visibility], ...(team.tags || [])]
           .filter(Boolean)
           .map((tag, index) => (
             <span className={'badge ' + (index === 0 ? 'blue' : '')} key={index}>
@@ -42,6 +45,16 @@ export function TeamFacts({
             </span>
           ))}
       </div>
+      {extra.length > 0 && (
+        <dl className="team-requirements">
+          {extra.map(({ key, label, value }) => (
+            <div className="data-line" key={key}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <p className="article">{team.description}</p>
       <dl className={showIcons ? 'team-facts-with-icons' : undefined} style={{ margin: 0 }}>
         {facts

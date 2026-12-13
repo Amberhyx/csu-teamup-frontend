@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { admin } from '../../shared/api'
 import { useResource } from '../../shared/hooks'
 import { contactNames, type RecruitInput } from '../../shared/model'
@@ -19,6 +19,7 @@ type AdminRecruitment = Omit<RecruitInput, 'contacts'> & {
   owner_id: string
 }
 export function RecruitmentReview() {
+  const location = useLocation()
   const { id } = useParams()
   const base = '/recruitments/' + id
   const state = useResource<{
@@ -34,7 +35,7 @@ export function RecruitmentReview() {
   return (
     <>
       <AdminTitle title="招募内容巡检">
-        <Link className="button" to="/admin/recruitments">
+        <Link className="button" to={{ pathname: '/admin/recruitments', search: location.search }}>
           返回列表
         </Link>
       </AdminTitle>

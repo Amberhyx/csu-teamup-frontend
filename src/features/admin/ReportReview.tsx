@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { admin } from '../../shared/api'
 import { useAction, useResource } from '../../shared/hooks'
 import { contactNames, type Contact } from '../../shared/model'
@@ -12,6 +12,7 @@ import { AdminTitle } from './components'
 import { cell, type ListRow } from './listConfig'
 
 export function ReportReview() {
+  const location = useLocation()
   const { id } = useParams()
   const base = '/reports/' + id
   const state = useResource<{ report: ListRow; asset_ids: string[] }>(base, admin)
@@ -28,7 +29,7 @@ export function ReportReview() {
   return (
     <>
       <AdminTitle title="举报工单详情">
-        <Link className="button" to="/admin/reports">
+        <Link className="button" to={{ pathname: '/admin/reports', search: location.search }}>
           返回列表
         </Link>
       </AdminTitle>

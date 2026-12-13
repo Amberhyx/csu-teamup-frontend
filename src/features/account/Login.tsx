@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { ApiError, student } from '../../shared/api'
 import { useAction, useSession } from '../../shared/hooks'
 import { safePath } from '../../shared/navigation'
+import { BrandMark } from '../../shared/ui/BrandMark'
 import { Failure } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
 import { Header, Section } from '../../shared/ui/Layout'
@@ -64,6 +65,7 @@ export function Login() {
           : 'checking'
   if (session) return <Navigate to={returnTo} replace />
   const switchMode = (next: 'login' | 'register') => {
+    if (mode === next) return
     setMode(next)
     setAccount('')
     setPassword('')
@@ -110,9 +112,19 @@ export function Login() {
     agreed
   return (
     <>
-      <Header title={mode === 'login' ? '登录' : '注册'} back="/" />
+      <Header title={mode === 'login' ? '登录' : '注册'} back={/^\/recruitments\/\d+$/.test(returnTo) ? returnTo : '/'} />
       <main className="page stack login-page">
-        <Section>
+        <Section className="auth-panel">
+          <div className="auth-heading">
+            <BrandMark />
+            <div>
+              <h2>校园找队友</h2>
+              <p>{returnTo.startsWith('/publish') ? '登录后继续发布招募'
+                : returnTo.startsWith('/recruitments/') ? '登录后回到这支队伍'
+                : returnTo.startsWith('/messages') ? '登录后查看通知与私聊'
+                : '管理你的队伍、申请与消息'}</p>
+            </div>
+          </div>
           <Segments
             label="登录或注册"
             value={mode}
@@ -226,13 +238,6 @@ export function Login() {
               {action.busy ? (mode === 'login' ? '登录中…' : '注册中…') : mode === 'login' ? '登录' : '注册并登录'}
             </button>
           </form>
-          <button
-            className="link-button"
-            type="button"
-            onClick={() => switchMode(mode === 'login' ? 'register' : 'login')}
-          >
-            {mode === 'login' ? '还没有账号？立即注册' : '已有账号？现在去登录'}
-          </button>
         </Section>
         <Link className="link-button" to="/account-appeal">
           账号受限申诉

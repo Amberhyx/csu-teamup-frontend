@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { student, type Api } from '../api'
 import { useSession } from '../hooks'
 import { type Profile } from '../model'
@@ -11,6 +11,7 @@ export function SecureImage({
   file,
   previewable = false,
   className,
+  fallback,
 }: {
   path: string
   alt: string
@@ -18,6 +19,7 @@ export function SecureImage({
   previewable?: boolean
   api?: Api
   className?: string
+  fallback?: ReactNode
 }) {
   const session = useSession(api)
   const [preview, setPreview] = useState(false)
@@ -42,13 +44,20 @@ export function SecureImage({
     }
   }, [api, path, signedIn, file])
   if (result?.path !== path || result.signedIn !== signedIn)
-    return (
+    return fallback ?? (
       <span className="muted" role="status">
         图片加载中
       </span>
     )
-  if (!result.url) return <span className="muted">图片无法读取</span>
-  const image = <img className={className} src={result.url} alt={alt} />
+  if (!result.url) return fallback ?? <span className="muted">图片无法读取</span>
+  const image = (
+    <img
+      className={className}
+      src={result.url}
+      alt={alt}
+      onError={() => setResult((current) => current === result ? { path, signedIn } : current)}
+    />
+  )
   if (!previewable) return image
   return (
     <>
@@ -63,6 +72,19 @@ export function SecureImage({
     </>
   )
 }
+
+export function DefaultAvatar({ size = '100%' }: { size?: number | string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="32" fill="#dcece5" />
+      <g fill="#548476">
+        <circle cx="32" cy="23" r="11.5" />
+        <path d="M8.5 53.7C11.6 44.9 20.3 39 32 39s20.4 5.9 23.5 14.7a32 32 0 0 1-47 0Z" />
+      </g>
+    </svg>
+  )
+}
+
 export function Avatar({
   person,
   context,
@@ -78,9 +100,10 @@ export function Avatar({
         <SecureImage
           path={'/assets/' + person.avatar_id + '/content' + (context ? '?context=' + context : '')}
           alt=""
+          fallback={<DefaultAvatar />}
         />
       ) : (
-        (person.nickname || '同').slice(0, 1)
+        <DefaultAvatar />
       )}
     </span>
   )

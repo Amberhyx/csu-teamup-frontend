@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { admin } from '../../shared/api'
 import { useAction, useResource } from '../../shared/hooks'
 import { Failure, Skeleton } from '../../shared/ui/Feedback'
@@ -45,6 +45,7 @@ export function CreateAdmin({ close, done }: { close: () => void; done: () => vo
 }
 
 export function AdminRoles() {
+  const location = useLocation()
   const { id } = useParams()
   const base = '/admins/' + id + '/roles'
   const source = useResource<{ assigned: { role: string }[] | null; definitions: Record<string, string[]> }>(
@@ -55,7 +56,7 @@ export function AdminRoles() {
   return (
     <>
       <AdminTitle title="管理员角色">
-        <Link className="button" to="/admin/admins">
+        <Link className="button" to={{ pathname: '/admin/admins', search: location.search }}>
           返回列表
         </Link>
       </AdminTitle>

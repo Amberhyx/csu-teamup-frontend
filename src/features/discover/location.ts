@@ -17,6 +17,13 @@ export function locateCity() {
 
 async function resolveCity() {
   if (!window.isSecureContext || !navigator.geolocation) return
+  // Vite 的 SPA 回退会为缺少的边界文件返回 HTML。没有边界时不请求定位权限。
+  const response = await fetch(import.meta.env.BASE_URL + 'city-boundaries.json', {
+    signal: AbortSignal.timeout(5000),
+  })
+  if (!response.ok || response.headers.get('content-type')?.includes('text/html')) return
+  const cities: CityBoundary[] = await response.json()
+  if (!Array.isArray(cities) || !cities.length) return
   const position = await new Promise<GeolocationPosition>((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(resolve, reject, {
       enableHighAccuracy: false,
@@ -24,12 +31,6 @@ async function resolveCity() {
       maximumAge: 300000,
     })
   })
-
-  const response = await fetch(import.meta.env.BASE_URL + 'city-boundaries.json', {
-    signal: AbortSignal.timeout(5000),
-  })
-  if (!response.ok) return
-  const cities: CityBoundary[] = await response.json()
   const { longitude, latitude } = position.coords
   const boundary = cities.find(({ bounds: [west, south, east, north], polygons }) =>
     longitude >= west && longitude <= east && latitude >= south && latitude <= north &&

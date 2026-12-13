@@ -37,7 +37,9 @@ export function MyHome({ me, error, reload }: { me?: Me; error?: Error; reload: 
       <main className="page tab-page stack">
         {!session ? (
           <Empty
-            title="登录后管理我的队伍"
+            title="我的组队空间"
+            icon="user"
+            text="登录后管理招募、加入申请与草稿。"
             action={
               <Link className="button primary" to={loginPath('/me')}>
                 登录 / 注册
@@ -69,6 +71,9 @@ export function MyHome({ me, error, reload }: { me?: Me; error?: Error; reload: 
                       {badge}
                     </span>
                     {school && <small>{school}</small>}
+                    {!!me.account.skills?.length && (
+                      <span className="profile-skills">{me.account.skills.slice(0, 3).join(' · ')}</span>
+                    )}
                     {me.verification.verified && (
                       <small>
                         有效期至 <When date={me.verification.identity?.valid_until} full />
@@ -109,7 +114,7 @@ export function MyHome({ me, error, reload }: { me?: Me; error?: Error; reload: 
                 hint={me?.verification.verified ? '已通过' : badge}
                 to="/me/verification"
               />
-              <MenuRow icon="edit" label="个人资料" hint="昵称、兴趣标签" to="/me/profile" />
+              <MenuRow icon="edit" label="个人资料" hint="昵称、兴趣与技能" to="/me/profile" />
               <MenuRow
                 icon="lock"
                 label="账号与隐私"

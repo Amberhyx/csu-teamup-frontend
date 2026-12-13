@@ -105,9 +105,9 @@ function TeamView({
       )}
       <Failure error={action.error} />
       <div className="recruitment-layout stack">
-        <Section title={team.title}>
+        <Section title={team.title} className="team-summary">
           <span className={'badge ' + (team.status === 'OPEN' ? 'green' : '')}>
-            {statusNames[team.status] || team.status}
+            {team.status === 'OPEN' ? '招募中 · 缺 ' + team.remaining_count + ' 人' : statusNames[team.status] || team.status}
           </span>
           {active ? (
             <TeamFacts team={team} confirmed={team.confirmed_count} showIcons />
@@ -119,6 +119,7 @@ function TeamView({
               {team.asset_ids.map((id, index) => (
                 <SecureImage
                   key={id}
+                  previewable
                   path={'/assets/' + id + '/content'}
                   alt={'活动图片 ' + (index + 1)}
                   className="asset-photo"
@@ -130,7 +131,7 @@ function TeamView({
         <div className="stack recruitment-sidebar">
           <Section title="发起人">
             <div className="spread">
-              <div className="inline">
+              <div className="inline wrap">
                 <Avatar person={team.owner} context={team.id} />
                 {team.owner.nickname}
                 {team.owner.verified && <span className="badge green">已认证</span>}
@@ -146,7 +147,27 @@ function TeamView({
           </Section>
           {active && (
             <Section title="队伍操作">
-              <div className="recruitment-action-grid">
+              <div className="join-actions">
+                {session && me?.account.id && team.owner.id !== me.account.id && (
+                  <button
+                    className="button"
+                    disabled={action.busy}
+                    onClick={() =>
+                      void action.run(async () => {
+                        const conversation = await startConversation(team.id)
+                        navigate('/messages/' + conversation.id)
+                      })
+                    }
+                  >
+                    <Icon name="message" size={17} />
+                    私聊发起人
+                  </button>
+                )}
+                {cap.can_manage && (
+                  <button className="button primary" onClick={() => setDialog('manage')}>
+                    管理招募
+                  </button>
+                )}
                 {team.status === 'OPEN' && !session && (
                   <Link className="button primary" to={loginPath(here.pathname + here.search)}>
                     登录后加入
@@ -170,34 +191,16 @@ function TeamView({
                     申请待审核 · 查看或撤回
                   </Link>
                 )}
+              </div>
+              <div className="recruitment-action-grid">
                 {cap.reason === 'REJECTED' && <span className="badge recruitment-action-wide">申请未通过</span>}
                 {cap.can_view_contacts && (
                   <ContactsPanel team={team} changed={changed} phase={contactPhase} setPhase={setContactPhase} />
-                )}
-                {session && me?.account.id && team.owner.id !== me.account.id && (
-                  <button
-                    className="button"
-                    disabled={action.busy}
-                    onClick={() =>
-                      void action.run(async () => {
-                        const conversation = await startConversation(team.id)
-                        navigate('/messages/' + conversation.id)
-                      })
-                    }
-                  >
-                    <Icon name="message" size={17} />
-                    私聊发起人
-                  </button>
                 )}
                 {member && (
                   <Link className="button" to={teamPath + '/members'}>
                     成员名单
                   </Link>
-                )}
-                {cap.can_manage && (
-                  <button className="button" onClick={() => setDialog('manage')}>
-                    管理招募
-                  </button>
                 )}
                 {cap.can_leave && (
                   <button className="button danger" onClick={() => setDialog('leave')}>

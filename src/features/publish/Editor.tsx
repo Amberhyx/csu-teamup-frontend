@@ -1,13 +1,15 @@
-import { categoryNames, categoryOrder, feeNames, visibilityNames } from '../../shared/model'
+import { useState } from 'react'
+import { categoryIcons, extraLabels, categoryNames, categoryOrder, feeNames, visibilityNames } from '../../shared/model'
 import { Failure } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
+import { Icon } from '../../shared/ui/Icon'
 import { ImageUpload } from '../../shared/ui/ImageUpload'
 import { Header, Section } from '../../shared/ui/Layout'
 import { SecureImage } from '../../shared/ui/Media'
 import { Modal } from '../../shared/ui/Modal'
 import { ContactFields } from '../recruitment/ContactFields'
 import { TeamFacts } from '../recruitment/TeamFacts'
-import { extraLabels, joinModes, length, locations, timeTypes, toApiDate, toInputDate } from './form'
+import { joinModes, length, locations, timeTypes, toApiDate, toInputDate } from './form'
 import { Options } from './Options'
 import { type EditorProps, useRecruitEditor } from './useRecruitEditor'
 
@@ -79,7 +81,7 @@ export function Editor(props: EditorProps) {
           ) : undefined
         }
       />
-      <main className="page stack action-pad">
+      <main className="page stack action-pad editor-page">
         {!me?.verification.verified && (
           <div className="banner">
             {info || '完成校园认证后即可发布招募，当前可以保存草稿。'}{' '}
@@ -111,6 +113,7 @@ export function Editor(props: EditorProps) {
             <Section title={form.title}>
               <TeamFacts
                 team={normalized}
+                showIcons
                 confirmed={
                   source
                     ? source.confirmed_count - source.external_count + form.external_count
@@ -124,6 +127,7 @@ export function Editor(props: EditorProps) {
                   {form.asset_ids.map((id, index) => (
                     <SecureImage
                       key={id}
+                      previewable
                       path={'/assets/' + id + '/content'}
                       alt={'活动图片 ' + (index + 1)}
                       className="asset-photo"
@@ -173,6 +177,7 @@ export function Editor(props: EditorProps) {
                         aria-pressed={form.category === code}
                         key={code}
                       >
+                        <Icon name={categoryIcons[code]} size={19} />
                         {categories.data?.find((item) => item.code === code)?.name || categoryNames[code]}
                       </button>
                     ))}
@@ -181,6 +186,16 @@ export function Editor(props: EditorProps) {
                 <Failure error={categories.error} retry={categories.reload} />
               </fieldset>
               {text('title', '招募标题', 40, false, true)}
+              {extraLabels[form.category] && (
+                <ExtraFields
+                  key={form.category}
+                  name={categories.data?.find((item) => item.code === form.category)?.name || categoryNames[form.category]}
+                  fields={extraLabels[form.category]}
+                  values={form.extra}
+                  error={errors.extra}
+                  onChange={(values) => update('extra', values)}
+                />
+              )}
               {text('description', '活动说明', 2000, true, true)}
               <small>{length(form.description)}/2000</small>
               <ImageUpload
@@ -199,7 +214,7 @@ export function Editor(props: EditorProps) {
                 update={(value) => update('time_type', value)}
               />
               {form.time_type === 'FIXED' ? (
-                <div className="columns">
+                <div className="columns date-columns">
                   {date('start_at', '开始时间 *')}
                   {date('end_at', '结束时间 *')}
                 </div>
@@ -300,20 +315,11 @@ export function Editor(props: EditorProps) {
             </Section>
             <Section>
               <details>
-                <summary>更多补充</summary>
+                <summary>招募标签（选填）</summary>
                 <div className="form-grid" style={{ marginTop: 12 }} id="field-tags">
                   <Field label="标签（用顿号或逗号分隔）" error={errors.tags}>
                     <input maxLength={90} value={tags} onChange={(e) => setTags(e.target.value)} />
                   </Field>
-                  {Object.entries(extraLabels[form.category] || {}).map(([key, label]) => (
-                    <Field key={key} label={label}>
-                      <input
-                        maxLength={200}
-                        value={form.extra[key] || ''}
-                        onChange={(e) => update('extra', { ...form.extra, [key]: e.target.value })}
-                      />
-                    </Field>
-                  ))}
                 </div>
               </details>
             </Section>
@@ -321,6 +327,7 @@ export function Editor(props: EditorProps) {
         )}
       </main>
       <footer className="bottom-actions">
+        {!preview && !source && saved && !dirty && <small role="status">已保存</small>}
         {preview ? (
           <>
             <button type="button" className="button" disabled={action.busy} onClick={() => setPreview(false)}>
@@ -392,5 +399,36 @@ export function Editor(props: EditorProps) {
         </Modal>
       )}
     </>
+  )
+}
+
+function ExtraFields({ name, fields, values, error, onChange }: {
+  name: string
+  fields: Record<string, string>
+  values: Record<string, string>
+  error?: string
+  onChange: (values: Record<string, string>) => void
+}) {
+  const filled = Object.values(values).filter((value) => value.trim()).length
+  const [open, setOpen] = useState(filled > 0)
+  return (
+    <details id="field-extra" className="extra-fields" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>
+        {name}需求（选填）
+        <span>{filled ? '已填写 ' + filled + ' 项' : Object.values(fields).slice(0, 3).join('、')}</span>
+      </summary>
+      <div className="form-grid">
+        {Object.entries(fields).map(([key, label]) => (
+          <Field key={key} label={label}>
+            <input
+              maxLength={200}
+              value={values[key] || ''}
+              onChange={(e) => onChange({ ...values, [key]: e.target.value })}
+            />
+          </Field>
+        ))}
+        {error && <small className="field-error">{error}</small>}
+      </div>
+    </details>
   )
 }

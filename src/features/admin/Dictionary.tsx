@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { admin, query } from '../../shared/api'
-import { useAction, useResource } from '../../shared/hooks'
+import { useAction, useEntries, useResource } from '../../shared/hooks'
 import { type Category, type Entry } from '../../shared/model'
 import { Empty, Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
@@ -23,8 +23,8 @@ export function Dictionary() {
   const [keyword, setKeyword] = useState('')
   const [offset, setOffset] = useState(0)
   const [edit, setEdit] = useState<DictionaryEntry>()
-  const schools = useResource<Entry[]>(kind === 'campuses' ? '/schools?limit=50' : null, admin)
-  const cities = useResource<Entry[]>(kind === 'campuses' ? '/cities?limit=50' : null, admin)
+  const schools = useEntries(kind === 'campuses' ? '/schools' : null, admin)
+  const cities = useEntries(kind === 'campuses' ? '/cities' : null, admin)
   const paginated = kind === 'schools' || kind === 'cities'
   const path =
     kind === 'campuses'

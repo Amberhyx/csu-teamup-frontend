@@ -40,13 +40,13 @@ git -C ~/GolandProjects/csu-teamup apply "$PWD/patches/refresh-cookie.patch"
 
 学生端分为发现（discover）、招募详情与队伍管理（recruitment）、发布（publish）、账号（account）、个人中心（personal）和私聊（chat）。管理端的路由、页面和独立样式放在 [admin](src/features/admin)。
 
-仅在单个业务内使用的代码就近放置。跨业务复用且不依赖具体页面的组件放入 [shared/ui](src/shared/ui)。保持 shared 不引用 features 或 app。提交前运行 `npm run lint` 和 `npm run build`。
+仅在单个业务内使用的代码就近放置。跨业务复用且不依赖具体页面的组件放入 [shared/ui](src/shared/ui)。保持 shared 不引用 features 或 app。提交前运行 `npm test`、`npm run lint` 和 `npm run build`。
 
 ## 发现页定位
 
 通过 HTTPS 部署学生端，并使用支持 `preferred_city_id` 的后端。将业务覆盖城市的 WGS84 行政区边界放入 `public/city-boundaries.json`。文件是城市对象数组，每项包含 `name`、`bounds: [西, 南, 东, 北]` 和 `polygons`。每个多边形包含一个外环和零个或多个内环，每个环由 `[经度, 纬度]` 坐标组成。`name` 应与后端城市字典一致，可省略末尾的「市」。
 
-首次打开默认发现页时请求浏览器定位。经纬度在设备上匹配城市边界，组队接口只收到匹配的城市 ID。定位被拒绝、失败或缺少匹配城市时，列表显示全部有权限查看的组队。
+首次打开发现页立即加载可见招募。默认范围下，如果有可用的城市边界文件，浏览器会在后台请求定位并在本机匹配城市，组队接口只收到匹配的城市 ID。定位失败或缺少边界文件时仍可搜索和手动选择地区。滚动阅读或应用筛选后，本次定位结果不会重新排列列表。
 
 ## 私聊与消息缓存
 
@@ -71,6 +71,7 @@ git -C ~/GolandProjects/csu-teamup apply "$PWD/patches/refresh-cookie.patch"
 ## 检查与部署
 
 ```sh
+npm test
 npm run lint
 npm run build
 npm run preview

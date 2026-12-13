@@ -1,6 +1,6 @@
 import { verificationReason } from '../../shared/errorMessages'
 import { type FormEvent, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { admin } from '../../shared/api'
 import { useAction, useResource } from '../../shared/hooks'
 import { statusNames } from '../../shared/model'
@@ -29,6 +29,7 @@ type ReviewData = {
   asset_ids: string[]
 }
 export function VerificationReview() {
+  const location = useLocation()
   const { id } = useParams()
   const base = '/verification-requests/' + id
   const source = useResource<ReviewData>(base, admin)
@@ -60,7 +61,7 @@ export function VerificationReview() {
   return (
     <>
       <AdminTitle title="校园认证审核">
-        <Link className="button" to="/admin/verification-requests">
+        <Link className="button" to={{ pathname: '/admin/verification-requests', search: location.search }}>
           返回列表
         </Link>
       </AdminTitle>
@@ -107,6 +108,7 @@ export function VerificationReview() {
               {data.asset_ids.map((asset) => (
                 <SecureImage
                   key={asset}
+                  previewable
                   api={admin}
                   path={base + '/assets/' + asset}
                   alt="带水印的认证材料"

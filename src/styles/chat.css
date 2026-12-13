@@ -22,7 +22,7 @@
   max-width: 100%;
   padding: 4px 10px;
   border-radius: 99px;
-  background: #e8edf5;
+  background: var(--blue-soft);
   color: var(--muted);
   font-size: 0.76rem;
   overflow: hidden;
@@ -51,11 +51,12 @@
   padding: 8px 11px;
   border-radius: 15px 15px 15px 5px;
   background: white;
-  box-shadow: 0 1px 0 #263f6010;
+  border: 1px solid var(--line);
 }
 .chat-bubble.mine {
   border-radius: 15px 15px 5px 15px;
   background: var(--blue);
+  border-color: var(--blue);
   color: white;
 }
 .chat-bubble p {
@@ -72,16 +73,16 @@
 }
 .chat-bubble small {
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: .78rem;
 }
 .chat-bubble.mine small {
-  color: #ffffffbd;
+  color: #f3fbf8;
 }
 .chat-bubble .chat-retry {
   min-height: 0;
   padding: 0;
   color: #ffe0e4;
-  font-size: 0.7rem;
+  font-size: .78rem;
 }
 .chat-time {
   align-self: center;
@@ -158,8 +159,32 @@
   min-height: 19px;
   padding: 1px 5px;
   border-radius: 99px;
-  background: #d93d58;
+  background: #b43d4c;
   color: white;
   font-size: 0.68rem;
   text-align: center;
+}
+
+.student-content:has(> .chat-page) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+.student-content:has(> .chat-page) .page-header { width: 100%; }
+.app-shell .chat-page {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  padding-bottom: 0;
+}
+.chat-list-row:hover { border-color: #9cbaad; }
+.chat-list-body {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+.chat-composer textarea:not(:disabled) { background: var(--surface); }
+@media (min-width: 900px) {
+  .app-shell .student-content .chat-page { padding-bottom: 12px; }
+  .chat-messages, .chat-composer { padding-inline: 0; }
 }

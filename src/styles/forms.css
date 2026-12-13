@@ -314,3 +314,129 @@ dialog.image-preview-dialog {
   object-fit: contain;
   background: #f1f4f9;
 }
+
+/* Student accounts and recruitment forms */
+.app-shell :is(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea) {
+  background-color: #fafbf9;
+  border-color: #d6dfd9;
+  border-radius: 9px;
+  max-width: 100%;
+}
+.app-shell :is(input, textarea)::placeholder { color: #65766f; }
+.app-shell :is(input, textarea, select)[aria-invalid='true'] { border-color: var(--red); }
+.app-shell .form-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.app-shell .form-grid > h2 { margin-bottom: 2px; }
+.app-shell .check-label { line-height: 1.6; }
+.app-shell .stat-grid strong {
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+}
+.app-shell .menu-row {
+  padding: 7px 0;
+  min-height: 56px;
+}
+.app-shell .menu-row small { max-width: 52%; }
+.app-shell .profile-head .avatar.large {
+  width: 60px;
+  height: 60px;
+}
+.profile-skills {
+  color: var(--blue);
+  font-size: .92rem;
+  overflow-wrap: anywhere;
+}
+.app-shell .group-label {
+  margin: 12px 2px 0;
+  font-size: .91rem;
+}
+.auth-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 4px 0 26px;
+}
+.auth-heading .brand-mark {
+  width: 42px;
+  height: 42px;
+}
+.auth-heading h2 { font-size: 1.3rem; }
+.auth-heading p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: .9rem;
+}
+.app-shell .login-page .auth-panel {
+  padding: clamp(18px, 5vw, 30px);
+}
+.login-form small {
+  margin-top: -10px;
+  line-height: 1.6;
+}
+.app-shell .login-page .login-form {
+  gap: 18px;
+  margin-top: 26px;
+}
+.login-form > .check-label + .link-button {
+  justify-self: start;
+  margin-top: -24px;
+  padding-left: 32px;
+  font-size: .88rem;
+}
+.editor-page .choice-grid button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 3px;
+  background: var(--paper);
+}
+.editor-page .choice-grid button[aria-pressed='true'] {
+  background: var(--blue-soft);
+  border-color: var(--blue);
+}
+.publish-sections details summary {
+  cursor: pointer;
+  line-height: 1.6;
+  font-size: .92rem;
+  font-weight: 600;
+}
+.extra-fields {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--paper);
+}
+.extra-fields summary span {
+  display: block;
+  margin: 4px 0 0 15px;
+  font-size: .86rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+.extra-fields[open] summary span { display: none; }
+.extra-fields .form-grid {
+  margin-top: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+.extra-fields .field-error {
+  grid-column: 1 / -1;
+}
+.app-shell .extra-fields input:not([type='checkbox']):not([type='radio']) {
+  background-color: var(--surface);
+}
+.app-shell .file-button {
+  color: var(--blue);
+  background: var(--paper);
+  border-color: #bdccc4;
+}
+.app-shell .upload-preview { background: var(--paper); }
+@media (max-width: 499px), (min-width: 900px) and (max-width: 1219px) {
+  .date-columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (width < 720px) {
+  .app-shell :is(input, select, textarea) { font-size: 16px; }
+  .app-shell .search-box input::placeholder { font-size: .88rem; }
+}

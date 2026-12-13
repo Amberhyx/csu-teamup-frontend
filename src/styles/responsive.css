@@ -32,7 +32,7 @@
     }
   }
 }
-.search-box input:not([type='checkbox']):not([type='radio']) {
+.app-shell .search-box input:not([type='checkbox']):not([type='radio']) {
   background: transparent;
   border: 0;
   padding-inline: 0;
@@ -74,9 +74,7 @@
   .discover-top {
     padding-inline: 12px;
   }
-  .categories button {
-    font-size: 0.81rem;
-  }
+  .categories button { font-size: .82rem; }
   .columns {
     grid-template-columns: 1fr;
   }

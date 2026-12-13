@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { admin, query } from '../../shared/api'
-import { useResource } from '../../shared/hooks'
-import { categoryNames, type Entry } from '../../shared/model'
+import { useEntries, useResource } from '../../shared/hooks'
+import { categoryNames } from '../../shared/model'
 import { Empty, Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
 import { Section } from '../../shared/ui/Layout'
@@ -27,16 +27,31 @@ export function AdminList({ kind }: { kind: ListKind }) {
   const [openedAt] = useState(() => Date.now())
   const config = listConfig[kind]
   const title = nav.find(([path]) => path === kind)?.[1] || '清理任务'
-  const [status, setStatus] = useState(config.defaultStatus || '')
-  const [offset, setOffset] = useState(0)
-  const [params, setParams] = useState<Record<string, string>>({})
+  const [search, setSearch] = useSearchParams()
+  const selected = search.get('status')
+  const status = selected !== null && Object.hasOwn(config.statuses || {}, selected)
+    ? selected
+    : config.defaultStatus || ''
+  const pageStart = Number(search.get('offset'))
+  const offset = Number.isSafeInteger(pageStart) && pageStart > 0 && pageStart % 20 === 0 ? pageStart : 0
+  const [audit, setAudit] = useState<Record<string, string>>({})
+  const params = kind === 'recruitments'
+    ? Object.fromEntries(['category', 'school_id', 'city_id'].filter((key) => search.get(key)).map((key) => [key, search.get(key)!]))
+    : audit
+  function setOffset(value: number, nextStatus = status, fields = params) {
+    setSearch({
+      ...(kind === 'recruitments' ? fields : {}),
+      ...(nextStatus || config.defaultStatus ? { status: nextStatus } : {}),
+      ...(value ? { offset: String(value) } : {}),
+    }, { replace: true })
+  }
   const [myAudit, setMyAudit] = useState(true)
   const [choice, setChoice] = useState<RowAction>()
   const [suggestion, setSuggestion] = useState<ListRow>()
   const [notice, setNotice] = useState('')
   const [creating, setCreating] = useState(false)
-  const cities = useResource<Entry[]>(kind === 'recruitments' ? '/cities?limit=50' : null, admin)
-  const schools = useResource<Entry[]>(kind === 'recruitments' ? '/schools?limit=50' : null, admin)
+  const cities = useEntries(kind === 'recruitments' ? '/cities' : null, admin)
+  const schools = useEntries(kind === 'recruitments' ? '/schools' : null, admin)
   const path = kind === 'jobs' ? '/jobs/assets' : kind === 'audit' && myAudit ? '/audit/mine' : '/' + kind
   const state = useResource<(ListRow | { recruitment: ListRow })[]>(
     query(path, { status, offset, limit: 21, ...params, actor_id: myAudit ? undefined : params.actor_id }),
@@ -96,12 +111,11 @@ export function AdminList({ kind }: { kind: ListKind }) {
           key={kind + myAudit}
           onSubmit={(event) => {
             event.preventDefault()
-            setParams(
-              Object.fromEntries(
-                Array.from(new FormData(event.currentTarget), ([key, value]) => [key, String(value).trim()]),
-              ),
+            const fields = Object.fromEntries(
+              Array.from(new FormData(event.currentTarget), ([key, value]) => [key, String(value).trim()]),
             )
-            setOffset(0)
+            if (kind === 'audit') setAudit(fields)
+            setOffset(0, status, fields)
           }}
         >
           {config.statuses && (
@@ -110,8 +124,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
                 value={status}
                 onChange={(e) => {
                   setNotice('')
-                  setStatus(e.target.value)
-                  setOffset(0)
+                  setOffset(0, e.target.value)
                 }}
               >
                 {Object.entries(config.statuses).map(([value, label]) => (
@@ -125,7 +138,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
           {kind === 'recruitments' && (
             <>
               <Field label="分类">
-                <select name="category">
+                <select name="category" defaultValue={params.category}>
                   <option value="">全部分类</option>
                   {Object.entries(categoryNames).map(([code, label]) => (
                     <option key={code} value={code}>
@@ -135,7 +148,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
                 </select>
               </Field>
               <Field label="学校">
-                <select name="school_id">
+                <select key={String(schools.loading)} name="school_id" defaultValue={params.school_id}>
                   <option value="">全部学校</option>
                   {schools.data?.map((school) => (
                     <option key={school.id} value={school.id}>
@@ -145,7 +158,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
                 </select>
               </Field>
               <Field label="城市">
-                <select name="city_id">
+                <select key={String(cities.loading)} name="city_id" defaultValue={params.city_id}>
                   <option value="">全部城市</option>
                   {cities.data?.map((city) => (
                     <option key={city.id} value={city.id}>
@@ -165,7 +178,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
                   onChange={(e) => {
                     setMyAudit(e.target.value === 'mine')
                     setOffset(0)
-                    setParams({})
+                    setAudit({})
                   }}
                 >
                   <option value="mine">本人操作</option>
@@ -233,7 +246,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
                         </button>
                       )}
                       {detail && (
-                        <Link className="link-button accent" to={'/admin/' + kind + '/' + row.id}>
+                        <Link className="link-button accent" to={{ pathname: '/admin/' + kind + '/' + row.id, search: search.toString() }}>
                           查看
                         </Link>
                       )}

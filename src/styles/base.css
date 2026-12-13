@@ -1,5 +1,5 @@
 :root {
-  font-family: Inter, 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
   color: #172135;
   background: #eaf0f8;
   font-size: 15px;
@@ -91,11 +91,104 @@ legend {
   padding: 0;
 }
 .app-shell {
+  --ink: #1a2b29;
+  --muted: #586b67;
+  --line: #dfe6e2;
+  --paper: #f7f9f7;
+  --blue: #226354;
+  --blue-dark: #164f43;
+  --blue-soft: #e6f1eb;
+  --green: #17604b;
+  --red: #a53342;
+  --surface: #fff;
+  --quiet: #eef2ef;
+  color: var(--ink);
   max-width: 540px;
   margin: auto;
   background: var(--paper);
   min-height: 100dvh;
-  box-shadow: 0 0 80px #263f6010;
+}
+:root:has(.app-shell) {
+  background: #edf1ee;
+  scroll-padding-block: 12px 92px;
+}
+.student-content,
+.app-shell :is(.stack, .inline, .field, .form-grid, .panel, .spread, .columns, .title-group) > * {
+  min-width: 0;
+}
+.app-shell :is(.heading, .spread, .data-line, .menu-row, .empty, .banner, h1, h2) {
+  overflow-wrap: anywhere;
+}
+.app-shell :is(.inline, .link-button, .button, .menu-row) svg,
+.app-shell .heading > :not(.title-group, h1) {
+  flex-shrink: 0;
+}
+.app-shell .button {
+  border-radius: 10px;
+  font-weight: 600;
+}
+.app-shell .button.primary:hover {
+  background: var(--blue-dark);
+}
+.app-shell .panel {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.app-shell .badge {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.app-shell .badge:not(.green, .blue, .orange) {
+  background: var(--quiet);
+  color: var(--muted);
+}
+.app-shell .badge.green {
+  background: var(--blue-soft);
+}
+.app-shell .segments {
+  background: var(--quiet);
+}
+.app-shell .segments:not(.categories) button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.app-shell .stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+.app-shell .panel > h2 {
+  font-size: 1.1rem;
+  line-height: 1.55;
+}
+.app-shell .page-header h1 {
+  font-size: 1.4rem;
+}
+.app-shell .empty {
+  padding: clamp(36px, 9vh, 96px) 14px;
+}
+.app-shell .empty p {
+  font-size: .93rem;
+  margin: 8px auto 22px;
+}
+.app-shell .empty-icon {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  margin-bottom: 8px;
+}
+.app-shell :is(.failure, .banner) {
+  line-height: 1.65;
+}
+.app-shell .skeleton i {
+  background: var(--quiet);
+}
+.app-shell .highlight {
+  outline-color: var(--blue);
+}
+.brand-mark {
+  color: var(--blue);
+  flex-shrink: 0;
 }
 .page-header {
   padding: 18px 20px 14px;

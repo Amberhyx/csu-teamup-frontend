@@ -112,6 +112,8 @@ export function Messages({
         {!session ? (
           <Empty
             title="登录后查看消息"
+            text="申请进度、队伍通知和私聊都在这里。"
+            icon="message"
             action={
               <Link className="button primary" to={loginPath('/messages')}>
                 登录 / 注册

@@ -9,6 +9,26 @@ export const categoryNames: Record<string, string> = {
   STUDY: '学习',
   OTHER: '其他',
 }
+export const categoryIcons: Record<string, string> = {
+  COMPETITION: 'trophy', SPORT: 'ball', INTEREST: 'star', GAME: 'game', STUDY: 'book', OTHER: 'grid',
+}
+
+export const extraLabels: Record<string, Record<string, string>> = {
+  COMPETITION: { name: '赛事名称', role: '角色', skills: '技能', goal: '参赛目标', commitment: '投入时间' },
+  SPORT: { sport: '运动项目', level: '水平', equipment: '装备' },
+  INTEREST: { interest: '兴趣方向', experience: '经验', equipment: '装备' },
+  GAME: { game: '游戏', platform: '平台', level: '段位', style: '玩法', voice: '语音要求' },
+  STUDY: { subject: '学科', goal: '学习目标', frequency: '频率' },
+  OTHER: { requirements: '补充要求' },
+}
+
+export function extraFacts(team: Pick<RecruitInput, 'category' | 'extra'>) {
+  return Object.entries(extraLabels[team.category] || {}).flatMap(([key, label]) => {
+    const value = team.extra?.[key]?.trim()
+    return value ? [{ key, label, value }] : []
+  })
+}
+
 export const statusNames: Record<string, string> = {
   OPEN: '招募中',
   PAUSED: '已暂停',
@@ -181,6 +201,10 @@ export type ChatMessage = {
 export type ChatMessagePage = { items: ChatMessage[]; has_more: boolean }
 export type ChatUnread = { messages: number; conversations: number }
 
+const calendarDay = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai',
+  dateStyle: 'short',
+})
 const dateTime = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai',
   month: 'long',
@@ -213,8 +237,17 @@ export function dateLabel(value?: string | null, full = false) {
   return (full ? fullDateTime : dateTime).format(new Date(value))
 }
 export function timeLabel(team: Pick<RecruitInput, 'start_at' | 'end_at' | 'time_type' | 'time_note'>) {
-  if (team.time_type === 'FIXED')
-    return [dateLabel(team.start_at), dateLabel(team.end_at)].filter(Boolean).join(' 至 ')
+  if (team.time_type === 'FIXED') {
+    const start = dateLabel(team.start_at)
+    const end = dateLabel(team.end_at)
+    if (start && end && team.start_at && team.end_at) {
+      const from = new Date(team.start_at)
+      const to = new Date(team.end_at)
+      if (calendarDay.format(from) === calendarDay.format(to)) return start + '–' + clock.format(to)
+      return dateLabel(team.start_at, true) + ' 至 ' + dateLabel(team.end_at, true)
+    }
+    return start || end
+  }
   return team.time_note || (team.time_type === 'RECURRING' ? '周期活动' : '时间协商')
 }
 

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { query } from '../api'
-import { useResource } from '../hooks'
+import { useEntries, useResource } from '../hooks'
 import { type Entry } from '../model'
 import { Failure } from './Feedback'
 import { Field } from './Field'
@@ -21,8 +21,8 @@ export function SchoolFields({
 }) {
   const [keyword, setKeyword] = useState('')
   const [recent, setRecent] = useState<Entry>()
-  const schools = useResource<Entry[]>(query('/schools', { q: keyword }))
-  const selected = useResource<Entry[]>(schoolId && keyword ? '/schools' : null)
+  const schools = useEntries(query('/schools', { q: keyword }))
+  const selected = useEntries(schoolId && !recent && keyword ? '/schools' : null)
   const campuses = useResource<Entry[]>(schoolId ? '/schools/' + schoolId + '/campuses' : null)
   const visible = [...(schools.data || [])]
   const saved = recent?.id === schoolId ? recent : selected.data?.find((item) => item.id === schoolId)
@@ -105,8 +105,10 @@ export function LocationChoice({
   cityId?: string
   onPick: (scope: string, id: string) => void
 }) {
+  const [selection, setSelection] = useState<string>()
   const initial = scope === 'city' && cityId ? 'city:' + cityId
     : scope === 'school' ? 'school:' + (campusId || '') : 'all:'
+  const waiting = cities.loading || campuses.loading
   return (
     <form className="form-grid" onSubmit={(e) => {
       e.preventDefault()
@@ -115,26 +117,28 @@ export function LocationChoice({
       onPick(scope, id)
     }}>
       <Field label="浏览地区">
-        <select name="location" defaultValue={initial}>
+        <select name="location" value={selection ?? initial} onChange={(e) => setSelection(e.target.value)} disabled={waiting}>
           <option value="all:">全部地区</option>
           {schoolName && (
             <optgroup label={schoolName}>
-              <option value="school:">全部校区</option>
+              <option value="school:">本校 · 全部校区</option>
               {campuses.data?.map((campus) => (
                 <option key={campus.id} value={'school:' + campus.id}>{campus.name}</option>
               ))}
             </optgroup>
           )}
-          <optgroup label="城市">
+          {!!cities.data?.length && <optgroup label="城市">
             {cities.data?.map((city) => (
               <option key={city.id} value={'city:' + city.id}>{city.name}</option>
             ))}
-          </optgroup>
+          </optgroup>}
         </select>
       </Field>
+      {waiting && <small role="status">正在获取可选地区…</small>}
+      {cities.data?.length === 0 && <small>暂未开放城市选择，可先浏览{schoolName ? '本校或' : ''}全部地区。</small>}
       <Failure error={cities.error} retry={cities.reload} />
       <Failure error={campuses.error} retry={campuses.reload} />
-      <button className="button primary">应用范围</button>
+      <button className="button primary" disabled={waiting}>应用范围</button>
     </form>
   )
 }

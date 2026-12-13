@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { event, query } from '../../shared/api'
-import { useResource } from '../../shared/hooks'
-import { categoryOrder, type Category, type Entry, type Me } from '../../shared/model'
-import { Failure, Skeleton } from '../../shared/ui/Feedback'
+import { useEntries, useResource, useSession } from '../../shared/hooks'
+import { categoryIcons, categoryOrder, type Category, type Entry, type Me } from '../../shared/model'
+import { Failure } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
 import { Icon } from '../../shared/ui/Icon'
-import { Header } from '../../shared/ui/Layout'
+import { BrandMark } from '../../shared/ui/BrandMark'
 import { Modal } from '../../shared/ui/Modal'
 import { LocationChoice } from '../../shared/ui/SchoolFields'
 import { Segments } from '../../shared/ui/Segments'
@@ -14,18 +14,24 @@ import { DiscoverFeed } from './DiscoverFeed'
 import { locateCity } from './location'
 
 const filters = ['time', 'location_type', 'join_mode', 'include_full']
-const scopes: [string, string][] = [
-  ['school', '本校'],
-  ['city', '本市'],
-  ['all', '全部'],
+const quickFilters = [
+  ['time', 'today', '今天'],
+  ['time', 'week', '未来一周'],
+  ['location_type', 'ONLINE', '线上'],
+  ['join_mode', 'DIRECT', '直接加入'],
 ]
+const moreLabels: Record<string, string> = {
+  recurring: '周期或待协商', OFFLINE: '线下', APPLICATION: '申请审核', true: '含已招满',
+}
 
 export default function Discover({
   me,
+  categories,
   active,
   savedSearch,
 }: {
   me?: Me
+  categories: ReturnType<typeof useResource<Category[]>>
   active: boolean
   savedSearch: string
 }) {
@@ -39,10 +45,10 @@ export default function Discover({
   const selectedCityId = params.get('city_id') || undefined
   const category = params.get('category') || ''
   const keyword = params.get('q') || ''
-  const school = useResource<Entry[]>('/schools')
+  const signedIn = Boolean(useSession())
+  const school = useEntries(identity && (panel === 'location' || requestedScope === 'school') ? '/schools' : null)
   const campus = useResource<Entry[]>(identity ? '/schools/' + identity.school_id + '/campuses' : null)
-  const cities = useResource<Entry[]>('/cities')
-  const categories = useResource<Category[]>('/categories')
+  const cities = useEntries(panel === 'location' || selectedCityId || requestedScope === 'city' ? '/cities' : null)
   const campusInfo = campus.data?.find((item) => item.id === campusId)
   const schoolInfo = school.data?.find((item) => item.id === identity?.school_id)
   const cityId = selectedCityId || locatedCity?.id || identity?.city_id
@@ -51,8 +57,13 @@ export default function Discover({
   const scope = requestedScope === 'school' && identity ? 'school'
     : requestedScope === 'city' && cityId ? 'city'
       : defaultScope
-  const useLocation = !requestedScope && !selectedCityId
-  const preferredCity = useLocation ? locatedCity : null
+  const autoLocate = !requestedScope && !selectedCityId
+  const preferredCity = autoLocate ? locatedCity : null
+  const locationLabel = scope === 'school' ? campusInfo?.name || schoolInfo?.name || '本校'
+    : scope === 'city' ? cityInfo?.name || '本市' : preferredCity ? preferredCity.name + '优先' : '全部地区'
+  const activeFilters = filters.filter((key) => params.has(key))
+  const filtered = Boolean(category || keyword || activeFilters.length)
+  const showAll = () => update({ scope: 'all', campus_id: '', school_id: '', city_id: '' })
   const choices = categoryOrder.flatMap((code) =>
     (categories.data || []).filter((item) => item.code === code && item.enabled),
   )
@@ -70,18 +81,13 @@ export default function Discover({
     if (active) event('discovery_view')
   }, [active])
   useEffect(() => {
-    if (!active || !useLocation) return
+    if (!active || !autoLocate || filtered || locatedCity !== undefined) return
     let subscribed = true
-    const showAll = window.setTimeout(() => setLocatedCity((city) => city ?? null), 8000)
     void locateCity().then((city) => {
-      window.clearTimeout(showAll)
-      if (subscribed) setLocatedCity(city ?? null)
+      if (subscribed && !window.scrollY) setLocatedCity(city ?? null)
     })
-    return () => {
-      subscribed = false
-      window.clearTimeout(showAll)
-    }
-  }, [active, useLocation])
+    return () => { subscribed = false }
+  }, [active, autoLocate, filtered, locatedCity])
 
   function update(values: Record<string, string>) {
     const next = new URLSearchParams(params)
@@ -94,69 +100,55 @@ export default function Discover({
 
   return (
     <div hidden={!active} className="discover-page">
-      <div className="discover-header">
-        <Header
-          title="校园找队友"
-          right={
-            <Link
-              className="button primary discover-publish"
-              to="/publish"
-              state={{ from: '/' + (params.size ? '?' + params.toString() : '') }}
-            >
-              <Icon name="plus" size={18} />
-              发布
-            </Link>
-          }
-          subtitle={
-            <button className="link-button school-picker" onClick={() => setPanel('location')}>
-              <Icon name="pin" size={16} />
-              {(scope === 'school' ? [schoolInfo?.name, campusInfo?.name].filter(Boolean).join(' · ')
-                : scope === 'city' ? cityInfo?.name : preferredCity?.name) || '选择浏览地区'}
-              <Icon name="down" size={14} />
-            </button>
-          }
-        />
-      </div>
       <div className="discover-top discover-controls">
-        <Segments
-          options={identity ? scopes : scopes.filter(([value]) => value !== 'school')}
-          value={scope}
-          onChange={(value) => {
-            if (value === 'city' && !cityId) setPanel('location')
-            else update({ scope: value, city_id: value === 'city' ? cityId || '' : '' })
-          }}
-          label="浏览范围"
-        />
-        <form
-          className="search-box"
-          role="search"
-          onSubmit={(e) => {
-            e.preventDefault()
-            update({ q: String(new FormData(e.currentTarget).get('q') || '').trim() })
-          }}
-        >
-          <Icon name="search" size={19} />
-          <input
-            key={keyword}
-            name="q"
-            type="search"
-            aria-label="搜索活动、关键词"
-            placeholder="搜索活动、关键词"
-            defaultValue={keyword}
-            maxLength={50}
-          />
-          {keyword && (
-            <button className="link-button" type="button" onClick={() => update({ q: '' })}>
-              清除
-            </button>
-          )}
-          <button className="button discover-search-submit" type="submit">
-            搜索
+        <header className="heading discover-header">
+          <h1>
+            <span className="mobile-brand"><BrandMark />校园找队友</span>
+            <span className="desktop-title">发现组队</span>
+          </h1>
+          <Link className="button primary discover-publish" to="/publish"
+            state={{ from: '/' + (params.size ? '?' + params.toString() : '') }}>
+            <Icon name="plus" size={18} />发布
+          </Link>
+        </header>
+        <div className="discover-query">
+          <button className="link-button school-picker" onClick={() => setPanel('location')} aria-haspopup="dialog">
+            <Icon name="pin" size={17} /><span>{locationLabel}</span><Icon name="down" size={14} />
           </button>
-        </form>
+          <form
+            className="search-box"
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault()
+              update({ q: String(new FormData(e.currentTarget).get('q') || '').trim() })
+            }}
+          >
+            <Icon name="search" size={19} />
+            <input
+              key={keyword}
+              name="q"
+              type="search"
+              aria-label="搜索活动、角色或技能"
+              placeholder="搜索活动、角色或技能"
+              enterKeyHint="search"
+              defaultValue={keyword}
+              maxLength={50}
+            />
+            {keyword && (
+              <button className="link-button" type="button" onClick={() => update({ q: '' })}>
+                清除
+              </button>
+            )}
+            <button className="button discover-search-submit" type="submit">
+              搜索
+            </button>
+          </form>
+        </div>
         <Segments
           className="categories"
-          options={[['', '全部'], ...choices.map((item): [string, string] => [item.code, item.name])]}
+          options={[['', '全部'], ...choices.map((item): [string, React.ReactNode] => [
+            item.code, <><Icon name={categoryIcons[item.code]} size={17} />{item.name}</>,
+          ])]}
           value={category}
           onChange={(value) => update({ category: value })}
           label="招募分类"
@@ -164,30 +156,37 @@ export default function Discover({
         <Failure error={categories.error} retry={categories.reload} />
       </div>
       <main className="page tab-page">
-        <div className="toolbar">
-          <h2>{scope === 'school' ? '本校正在招募' : scope === 'city' ? '本市正在招募' : '正在招募'}</h2>
-          <div className="inline">
-            {preferredCity && <small>同城优先</small>}
-            <button type="button" className="link-button" onClick={() => setPanel('filter')}>
-              <Icon name="filter" size={17} />
-              筛选{filters.some((key) => params.has(key)) && ' · 已启用'}
-            </button>
+        <div className="browse-filters">
+          <div className="quick-filters" role="group" aria-label="快捷筛选">
+            {quickFilters.map(([key, value, label]) => (
+              <button key={value} type="button" aria-pressed={params.get(key) === value}
+                onClick={() => update({ [key]: params.get(key) === value ? '' : value })}>{label}</button>
+            ))}
+            {activeFilters.map((key) => {
+              const label = moreLabels[params.get(key) || '']
+              return label && <button key={key} type="button" aria-label={'取消' + label} aria-pressed="true"
+                onClick={() => update({ [key]: '' })}>{label}<Icon name="close" size={14} /></button>
+            })}
           </div>
+          <button type="button" className="link-button" onClick={() => setPanel('filter')} aria-haspopup="dialog">
+            <Icon name="filter" size={17} />筛选{activeFilters.length > 0 && ' (' + activeFilters.length + ')'}
+          </button>
         </div>
         {!identity && requestedScope === 'school' && (
           <p className="banner">
             完成校园认证后即可查看本校招募。
           </p>
         )}
-        {useLocation && locatedCity === undefined ? <Skeleton /> : (
-          <DiscoverFeed
-            key={feedScope + ':' + (identity?.school_id || '')}
-            path={feedPath}
-            clear={() =>
-              update({ q: '', category: '', ...Object.fromEntries(filters.map((key) => [key, ''])) })
-            }
-          />
-        )}
+        <DiscoverFeed
+          key={feedPath + ':' + signedIn + ':' + (identity?.school_id || '')}
+          path={feedPath}
+          active={active}
+          scope={scope}
+          filtered={filtered}
+          keyword={keyword}
+          showAll={showAll}
+          clear={() => update({ q: '', category: '', ...Object.fromEntries(filters.map((key) => [key, ''])) })}
+        />
       </main>
       {active && panel === 'location' && (
         <Modal title="选择浏览地区" onClose={() => setPanel(undefined)}>

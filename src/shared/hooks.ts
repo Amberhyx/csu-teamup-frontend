@@ -18,7 +18,7 @@ export function usePageTransition<T extends HTMLElement>(pathname: string) {
     // 只让常规内容轻微上移，整页连同固定栏一起淡入。
     const content = Array.from(root?.children ?? []).filter(
       (child): child is HTMLElement =>
-        child instanceof HTMLElement && !child.classList.contains('bottom-actions'),
+        child instanceof HTMLElement && !child.matches('.bottom-actions, .recruitment-page'),
     )
     const timing: KeyframeAnimationOptions = {
       duration: 220,
@@ -47,7 +47,24 @@ export function useSession(api: Api = student) {
   return useSyncExternalStore(api.subscribe, api.get)
 }
 
-export function useResource<T>(path: string | null, api: Api = student, poll = 0) {
+type Loader<T> = (api: Api, path: string, signal: AbortSignal) => Promise<T>
+
+async function readEntries(api: Api, path: string, signal: AbortSignal) {
+  const entries: Entry[] = []
+  const limit = 50
+  for (let offset = 0; ; offset += limit) {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
+    const page = await api.getJson<Entry[]>(path + (path.includes('?') ? '&' : '?') + params, { signal })
+    entries.push(...page)
+    if (page.length < limit) return entries
+  }
+}
+
+export function useEntries(path: string | null, api = student) {
+  return useResource(path, api, 0, readEntries)
+}
+
+export function useResource<T>(path: string | null, api: Api = student, poll = 0, loader?: Loader<T>) {
   const active = Boolean(useSession(api))
   const [epoch, setEpoch] = useState(0)
   const [state, setState] = useState<{ key: string; data?: T; error?: Error }>()
@@ -60,8 +77,8 @@ export function useResource<T>(path: string | null, api: Api = student, poll = 0
       controller?.abort()
       const request = new AbortController()
       controller = request
-      void api
-        .getJson<T>(path, { signal: request.signal })
+      const result = loader ? loader(api, path, request.signal) : api.getJson<T>(path, { signal: request.signal })
+      void result
         .then((data) => {
           if (!request.signal.aborted) setState({ key, data })
         })
@@ -86,7 +103,7 @@ export function useResource<T>(path: string | null, api: Api = student, poll = 0
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', visible)
     }
-  }, [api, path, key, epoch, poll])
+  }, [api, path, key, epoch, poll, loader])
 
   const current = key && state?.key === key ? state : undefined
   return { data: current?.data, error: current?.error, loading: Boolean(path && !current), reload }
@@ -130,7 +147,7 @@ export const useAdminSession = () => useSession(admin)
 
 export function useCampusLabel(me?: Me) {
   const identity = me?.verification.identity
-  const schools = useResource<Entry[]>(identity ? '/schools' : null)
+  const schools = useEntries(identity ? '/schools' : null)
   const campuses = useResource<Entry[]>(identity ? '/schools/' + identity.school_id + '/campuses' : null)
   return [
     schools.data?.find((item) => item.id === identity?.school_id)?.name,

@@ -12,6 +12,9 @@
   border-top: 1px solid var(--line);
   padding: 8px 15px calc(8px + env(safe-area-inset-bottom));
 }
+.team-shortcuts,
+.student-nav-foot,
+.desktop-title,
 .student-brand,
 .student-publish.button,
 .discover-search-submit.button {
@@ -52,7 +55,7 @@
 .nav-count,
 .unread-dot {
   border-radius: 99px;
-  background: #d93d58;
+  background: #b43d4c;
   color: white;
 }
 .nav-count {
@@ -71,8 +74,21 @@
   display: inline-block;
   flex: none;
 }
-.bottom-actions > * {
+.bottom-actions > .button {
   flex: 1;
+}
+.bottom-actions small {
+  align-self: center;
+  flex: none;
+  font-size: .8rem;
+}
+@media (max-width: 359px) {
+  .bottom-actions .button {
+    padding-inline: 8px;
+  }
+  .bottom-actions small {
+    display: none;
+  }
 }
 .bottom-actions > .primary {
   flex: 1.6;

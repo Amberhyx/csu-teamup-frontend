@@ -3,7 +3,7 @@ import { upload } from '../api'
 import { useAction } from '../hooks'
 import { Failure } from './Feedback'
 import { Icon } from './Icon'
-import { SecureImage } from './Media'
+import { DefaultAvatar, SecureImage } from './Media'
 
 export function ImageUpload({
   purpose,
@@ -83,8 +83,8 @@ export function ImageUpload({
         ))}
         {ids.length < max && (
           <label className="file-button">
-            <Icon name="plus" />
-            {action.busy ? '上传中…' : '添加图片'}
+            {purpose === 'AVATAR' ? <DefaultAvatar size={40} /> : <Icon name="plus" />}
+            {action.busy ? '上传中…' : purpose === 'AVATAR' ? '上传头像' : '添加图片'}
             <input
               type="file"
               aria-label={label}

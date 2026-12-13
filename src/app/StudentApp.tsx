@@ -1,34 +1,39 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router'
-import { AccountAppeal, Appeals } from '../features/account/Appeals'
-import { Help } from '../features/account/Help'
-import { Login } from '../features/account/Login'
-import { ProfilePage } from '../features/account/ProfilePage'
 import { PublicProfile } from '../features/account/PublicProfile'
-import { Settings } from '../features/account/Settings'
 import { SuggestionResult } from '../features/account/SuggestionResult'
-import { VerificationPage } from '../features/account/VerificationPage'
-import { ChatRoute } from '../features/chat/ChatPage'
 import { useChatConnection, useChatUnread } from '../features/chat/useChatConnection'
 import Discover from '../features/discover/Discover'
 import { Drafts } from '../features/personal/Drafts'
-import { Messages } from '../features/personal/Messages'
-import { MyApplications } from '../features/personal/MyApplications'
 import { MyHome } from '../features/personal/MyHome'
 import { MyTeams } from '../features/personal/MyTeams'
-import { ReportForm, Reports } from '../features/personal/Reports'
-import Publish from '../features/publish/Publish'
 import { Members } from '../features/recruitment/Members'
-import RecruitmentPage from '../features/recruitment/RecruitmentPage'
-import { ReviewApplications } from '../features/recruitment/ReviewApplications'
 import { TransferPage } from '../features/recruitment/TransferPage'
 import { student } from '../shared/api'
 import { usePageTransition, useResource, useSession } from '../shared/hooks'
-import { type Me } from '../shared/model'
-import { Empty, Failure } from '../shared/ui/Feedback'
+import { Categories } from '../shared/categories'
+import { BrandMark } from '../shared/ui/BrandMark'
+import { type Category, type Me } from '../shared/model'
+import { Empty, Failure, Skeleton } from '../shared/ui/Feedback'
 import { Icon } from '../shared/ui/Icon'
 import { Header } from '../shared/ui/Layout'
 import { RequireStudent } from '../shared/ui/RequireStudent'
+
+const Help = lazy(() => import('../features/account/Help').then(m => ({ default: m.Help })))
+const Login = lazy(() => import('../features/account/Login').then(m => ({ default: m.Login })))
+const ProfilePage = lazy(() => import('../features/account/ProfilePage').then(m => ({ default: m.ProfilePage })))
+const Settings = lazy(() => import('../features/account/Settings').then(m => ({ default: m.Settings })))
+const VerificationPage = lazy(() => import('../features/account/VerificationPage').then(m => ({ default: m.VerificationPage })))
+const ChatRoute = lazy(() => import('../features/chat/ChatPage').then(m => ({ default: m.ChatRoute })))
+const Publish = lazy(() => import('../features/publish/Publish'))
+const RecruitmentPage = lazy(() => import('../features/recruitment/RecruitmentPage'))
+const AccountAppeal = lazy(() => import('../features/account/Appeals').then(m => ({ default: m.AccountAppeal })))
+const Appeals = lazy(() => import('../features/account/Appeals').then(m => ({ default: m.Appeals })))
+const Messages = lazy(() => import('../features/personal/Messages').then(m => ({ default: m.Messages })))
+const MyApplications = lazy(() => import('../features/personal/MyApplications').then(m => ({ default: m.MyApplications })))
+const ReportForm = lazy(() => import('../features/personal/Reports').then(m => ({ default: m.ReportForm })))
+const Reports = lazy(() => import('../features/personal/Reports').then(m => ({ default: m.Reports })))
+const ReviewApplications = lazy(() => import('../features/recruitment/ReviewApplications').then(m => ({ default: m.ReviewApplications })))
 
 const tabs = [
     ['/', '发现', 'discover'],
@@ -40,6 +45,7 @@ export function StudentApp() {
     const location = useLocation()
     const session = useSession()
     const signedIn = Boolean(session)
+    const categories = useResource<Category[]>('/categories')
     useChatConnection(signedIn)
     const chatUnread = useChatUnread(signedIn)
     const me = useResource<Me>(session ? '/me' : null, student, 30000)
@@ -111,12 +117,12 @@ export function StudentApp() {
             <div className={'student-navigation' + (primary ? '' : ' student-navigation-secondary')}>
                 <div className="student-navigation-inner">
                     <Link className="student-brand" to={discovery}>
-                        <Icon name="discover" size={23}/>
+                        <BrandMark />
                         校园找队友
                     </Link>
                     <nav className="bottom-nav" aria-label="主导航">
                         {tabs.map(([path, label, icon]) => (
-                            <NavLink to={paths[path] || path} key={path}>
+                            <NavLink to={paths[path] || path} key={path} end={path === '/me'}>
                                 <span className="nav-icon">
                                     <Icon name={icon} size={21}/>
                                     {icon === 'bell' && !!badge && (
@@ -133,206 +139,227 @@ export function StudentApp() {
                         <Icon name="plus" size={18}/>
                         发布招募
                     </Link>
+                    {signedIn && (
+                        <nav className="team-shortcuts" aria-label="组队管理">
+                            <h2>组队管理</h2>
+                            <NavLink to="/me/owned"><Icon name="flag" size={18}/>我发起的</NavLink>
+                            <NavLink to="/me/joined"><Icon name="users" size={18}/>我参与的</NavLink>
+                            <NavLink to="/me/applications"><Icon name="clipboard" size={18}/>我的申请</NavLink>
+                            <NavLink to="/me/drafts"><Icon name="edit" size={18}/>草稿箱</NavLink>
+                        </nav>
+                    )}
+                    <div className="student-nav-foot">
+                        <Link to="/me/help"><Icon name="help" size={18}/>帮助与反馈</Link>
+                        {signedIn ? (
+                            <Link to="/me/settings"><Icon name="settings" size={18}/>账号与隐私</Link>
+                        ) : pathname !== '/login' && (
+                            <Link className="button" to="/login"><Icon name="user" size={17}/>登录 / 注册</Link>
+                        )}
+                    </div>
                 </div>
             </div>
-            <div ref={page}>
-                <Discover me={me.data} active={pathname === '/'} savedSearch={discovery.split('?')[1] || ''}/>
-                <Routes>
-                    <Route index element={null}/>
-                    <Route path="/discover" element={<Navigate to={discovery} replace/>}/>
-                    <Route path="/recruitments/new" element={<Navigate to="/publish" replace/>}/>
-                    <Route path="/notifications" element={<Navigate to={'/messages' + search} replace/>}/>
-                    <Route path="/verification" element={<Navigate to={'/me/verification' + search} replace/>}/>
-                    <Route
-                        path="/messages"
-                        element={
-                            <Messages
-                                unread={unread.data?.count}
-                                pending={pending}
-                                chatUnread={chatUnread.unread?.messages}
-                                reload={reload}
+            <div ref={page} className="student-content">
+                <Categories.Provider value={categories.data || []}>
+                    <Discover categories={categories} me={me.data} active={pathname === '/'} savedSearch={discovery.split('?')[1] || ''}/>
+                    <Suspense fallback={<main className="page"><Skeleton /></main>}>
+                        <Routes>
+                            <Route index element={null}/>
+                            <Route path="/discover" element={<Navigate to={discovery} replace/>}/>
+                            <Route path="/recruitments/new" element={<Navigate to="/publish" replace/>}/>
+                            <Route path="/notifications" element={<Navigate to={'/messages' + search} replace/>}/>
+                            <Route path="/verification" element={<Navigate to={'/me/verification' + search} replace/>}/>
+                            <Route
+                                path="/messages"
+                                element={
+                                    <Messages
+                                        unread={unread.data?.count}
+                                        pending={pending}
+                                        chatUnread={chatUnread.unread?.messages}
+                                        reload={reload}
+                                    />
+                                }
                             />
-                        }
-                    />
-                    <Route
-                        path="/messages/:id"
-                        element={
-                            <RequireStudent>
-                                <ChatRoute me={me.data}/>
-                            </RequireStudent>
-                        }
-                    />
-                    <Route path="/me" element={<MyHome me={me.data} error={me.error} reload={reload}/>}/>
-                    <Route path="/login" element={<Login/>}/>
-                    <Route path="/account-appeal" element={<AccountAppeal/>}/>
-                    <Route path="/me/help" element={<Help/>}/>
-                    <Route
-                        path="/publish"
-                        element={
-                            <RequireStudent>
-                                <Publish me={me.data} reloadMe={reload}/>
-                            </RequireStudent>
-                        }
-                    />
-                    <Route
-                        path="/recruitments/:id"
-                        element={<RecruitmentPage reloadMe={reload} discovery={discovery} me={me.data}/>}
-                    />
-                    <Route
-                        path="/recruitments/:id/edit"
-                        element={
-                            <RequireStudent>
-                                <Publish me={me.data} reloadMe={reload}/>
-                            </RequireStudent>
-                        }
-                    />
-                    <Route
-                        path="/recruitments/:id/applications"
-                        element={
-                            <RequireStudent>
-                                <ReviewApplications reload={reload}/>
-                            </RequireStudent>
-                        }
-                    />
-                    <Route
-                        path="/recruitments/:id/members"
-                        element={
-                            <RequireStudent>
-                                <Members/>
-                            </RequireStudent>
-                        }
-                    />
-                    <Route
-                        path="/transfers/:id"
-                        element={
-                            <RequireStudent>
-                                <TransferPage me={me.data}/>
-                            </RequireStudent>
-                        }
-                    />
-                    <Route path="/me/school-suggestions/:id" element={<RequireStudent><SuggestionResult/></RequireStudent>}/>
-                    <Route path="/users/:id" element={<PublicProfile/>}/>
-                    <Route
-                        path="/me/verification"
-                        element={
-                            <RequireStudent>
-                                <VerificationPage reloadMe={reload}/>
-                            </RequireStudent>
-                        }
-                    />
-                    <Route
-                        path="/me/profile"
-                        element={
-                            <RequireStudent>
-                                {me.error ? (
+                            <Route
+                                path="/messages/:id"
+                                element={
+                                    <RequireStudent>
+                                        <ChatRoute me={me.data}/>
+                                    </RequireStudent>
+                                }
+                            />
+                            <Route path="/me" element={<MyHome me={me.data} error={me.error} reload={reload}/>}/>
+                            <Route path="/login" element={<Login/>}/>
+                            <Route path="/account-appeal" element={<AccountAppeal/>}/>
+                            <Route path="/me/help" element={<Help/>}/>
+                            <Route
+                                path="/publish"
+                                element={
+                                    <RequireStudent>
+                                        <Publish me={me.data} reloadMe={reload}/>
+                                    </RequireStudent>
+                                }
+                            />
+                            <Route
+                                path="/recruitments/:id"
+                                element={<RecruitmentPage reloadMe={reload} discovery={discovery} me={me.data}/>}
+                            />
+                            <Route
+                                path="/recruitments/:id/edit"
+                                element={
+                                    <RequireStudent>
+                                        <Publish me={me.data} reloadMe={reload}/>
+                                    </RequireStudent>
+                                }
+                            />
+                            <Route
+                                path="/recruitments/:id/applications"
+                                element={
+                                    <RequireStudent>
+                                        <ReviewApplications reload={reload}/>
+                                    </RequireStudent>
+                                }
+                            />
+                            <Route
+                                path="/recruitments/:id/members"
+                                element={
+                                    <RequireStudent>
+                                        <Members/>
+                                    </RequireStudent>
+                                }
+                            />
+                            <Route
+                                path="/transfers/:id"
+                                element={
+                                    <RequireStudent>
+                                        <TransferPage me={me.data}/>
+                                    </RequireStudent>
+                                }
+                            />
+                            <Route path="/me/school-suggestions/:id" element={<RequireStudent><SuggestionResult/></RequireStudent>}/>
+                            <Route path="/users/:id" element={<PublicProfile/>}/>
+                            <Route
+                                path="/me/verification"
+                                element={
+                                    <RequireStudent>
+                                        <VerificationPage reloadMe={reload}/>
+                                    </RequireStudent>
+                                }
+                            />
+                            <Route
+                                path="/me/profile"
+                                element={
+                                    <RequireStudent>
+                                        {me.error ? (
+                                            <>
+                                                <Header title="个人资料" back="/me"/>
+                                                <main className="page">
+                                                    <Failure error={me.error} retry={me.reload}/>
+                                                </main>
+                                            </>
+                                        ) : (
+                                            <ProfilePage me={me.data} reload={reload}/>
+                                        )}
+                                    </RequireStudent>
+                                }
+                            />
+                            <Route
+                                path="/me/settings"
+                                element={
+                                    <RequireStudent>
+                                        <Settings
+                                            username={me.data?.account.username}
+                                            email={me.data?.account.email}
+                                            phone={me.data?.account.phone}
+                                            reload={reload}
+                                        />
+                                    </RequireStudent>
+                                }
+                            />
+                            <Route
+                                path="/me/owned"
+                                element={
+                                    <RequireStudent>
+                                        <MyTeams key="owned" relation="owned"/>
+                                    </RequireStudent>
+                                }
+                            />
+                            <Route
+                                path="/me/joined"
+                                element={
+                                    <RequireStudent>
+                                        <MyTeams key="joined" relation="joined"/>
+                                    </RequireStudent>
+                                }
+                            />
+                            <Route
+                                path="/me/applications"
+                                element={
+                                    <RequireStudent>
+                                        <MyApplications reload={reload}/>
+                                    </RequireStudent>
+                                }
+                            />
+                            <Route
+                                path="/me/drafts"
+                                element={
+                                    <RequireStudent>
+                                        <Drafts/>
+                                    </RequireStudent>
+                                }
+                            />
+                            <Route
+                                path="/me/reports"
+                                element={
+                                    <RequireStudent>
+                                        <Reports/>
+                                    </RequireStudent>
+                                }
+                            />
+                            <Route
+                                path="/me/reports/:id"
+                                element={
+                                    <RequireStudent>
+                                        <Reports/>
+                                    </RequireStudent>
+                                }
+                            />
+                            <Route
+                                path="/reports/new"
+                                element={
+                                    <RequireStudent>
+                                        <ReportForm/>
+                                    </RequireStudent>
+                                }
+                            />
+                            <Route
+                                path="/me/appeals"
+                                element={
+                                    <RequireStudent>
+                                        <Appeals/>
+                                    </RequireStudent>
+                                }
+                            />
+                            <Route
+                                path="*"
+                                element={
                                     <>
-                                        <Header title="个人资料" back="/me"/>
+                                        <Header title="页面无法访问"/>
                                         <main className="page">
-                                            <Failure error={me.error} retry={me.reload}/>
+                                            <Empty
+                                                title="没有找到这个页面"
+                                                action={
+                                                    <Link className="button" to={discovery}>
+                                                        返回发现
+                                                    </Link>
+                                                }
+                                            />
                                         </main>
                                     </>
-                                ) : (
-                                    <ProfilePage me={me.data} reload={reload}/>
-                                )}
-                            </RequireStudent>
-                        }
-                    />
-                    <Route
-                        path="/me/settings"
-                        element={
-                            <RequireStudent>
-                                <Settings
-                                    username={me.data?.account.username}
-                                    email={me.data?.account.email}
-                                    phone={me.data?.account.phone}
-                                    reload={reload}
-                                />
-                            </RequireStudent>
-                        }
-                    />
-                    <Route
-                        path="/me/owned"
-                        element={
-                            <RequireStudent>
-                                <MyTeams key="owned" relation="owned"/>
-                            </RequireStudent>
-                        }
-                    />
-                    <Route
-                        path="/me/joined"
-                        element={
-                            <RequireStudent>
-                                <MyTeams key="joined" relation="joined"/>
-                            </RequireStudent>
-                        }
-                    />
-                    <Route
-                        path="/me/applications"
-                        element={
-                            <RequireStudent>
-                                <MyApplications reload={reload}/>
-                            </RequireStudent>
-                        }
-                    />
-                    <Route
-                        path="/me/drafts"
-                        element={
-                            <RequireStudent>
-                                <Drafts/>
-                            </RequireStudent>
-                        }
-                    />
-                    <Route
-                        path="/me/reports"
-                        element={
-                            <RequireStudent>
-                                <Reports/>
-                            </RequireStudent>
-                        }
-                    />
-                    <Route
-                        path="/me/reports/:id"
-                        element={
-                            <RequireStudent>
-                                <Reports/>
-                            </RequireStudent>
-                        }
-                    />
-                    <Route
-                        path="/reports/new"
-                        element={
-                            <RequireStudent>
-                                <ReportForm/>
-                            </RequireStudent>
-                        }
-                    />
-                    <Route
-                        path="/me/appeals"
-                        element={
-                            <RequireStudent>
-                                <Appeals/>
-                            </RequireStudent>
-                        }
-                    />
-                    <Route
-                        path="*"
-                        element={
-                            <>
-                                <Header title="页面无法访问"/>
-                                <main className="page">
-                                    <Empty
-                                        title="没有找到这个页面"
-                                        action={
-                                            <Link className="button" to={discovery}>
-                                                返回发现
-                                            </Link>
-                                        }
-                                    />
-                                </main>
-                            </>
-                        }
-                    />
-                </Routes>
+                                }
+                            />
+                        </Routes>
+                    </Suspense>
+                </Categories.Provider>
             </div>
         </div>
     )

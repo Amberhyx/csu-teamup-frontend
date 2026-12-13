@@ -23,11 +23,11 @@ export function Failure({ error, retry }: { error?: Error; retry?: () => void })
     </div>
   )
 }
-export function Empty({ title, text, action }: { title: string; text?: string; action?: ReactNode }) {
+export function Empty({ title, text, action, icon = 'inbox' }: { title: string; text?: string; action?: ReactNode; icon?: string }) {
   return (
     <div className="empty">
       <span className="empty-icon">
-        <Icon name="inbox" size={25} />
+        <Icon name={icon} size={25} />
       </span>
       <h2>{title}</h2>
       {text && <p>{text}</p>}

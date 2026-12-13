@@ -23,14 +23,6 @@ export const blank: RecruitInput = {
   extra: {},
   contacts: [{ type: 'WECHAT', value: '' }],
 }
-export const extraLabels: Record<string, Record<string, string>> = {
-  COMPETITION: { name: '赛事名称', role: '角色', skills: '技能', goal: '参赛目标', commitment: '投入时间' },
-  SPORT: { sport: '运动项目', level: '水平', equipment: '装备' },
-  INTEREST: { interest: '兴趣方向', experience: '经验', equipment: '装备' },
-  GAME: { game: '游戏', platform: '平台', level: '段位', style: '玩法', voice: '语音要求' },
-  STUDY: { subject: '学科', goal: '学习目标', frequency: '频率' },
-  OTHER: { requirements: '补充要求' },
-}
 export const timeTypes = { FIXED: '指定时间', RECURRING: '周期活动', FLEXIBLE: '时间协商' }
 export const locations = { OFFLINE: '线下', ONLINE: '线上' }
 export const joinModes = { APPLICATION: '申请审核', DIRECT: '直接加入' }

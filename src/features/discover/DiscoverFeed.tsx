@@ -1,98 +1,107 @@
-import { type CSSProperties, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { student } from '../../shared/api'
-import { useAction, useResource } from '../../shared/hooks'
-import { type Recruitment } from '../../shared/model'
-import { Empty, Failure, Skeleton } from '../../shared/ui/Feedback'
+import { Failure, Skeleton } from '../../shared/ui/Feedback'
+import { Icon } from '../../shared/ui/Icon'
 import { TeamCard } from '../recruitment/TeamCard'
+import { CampusScene } from './CampusScene'
+import { readFeed, type Feed, type Results } from './feed'
 
-type Feed = { items: Recruitment[]; next_cursor?: string }
-const feedExitDuration = 140
-
-export function DiscoverFeed({ path, clear }: { path: string; clear: () => void }) {
-  const [selection, setSelection] = useState<{ path: string; previous?: string }>({ path })
-  if (selection.path !== path) setSelection({ path, previous: selection.path })
-
-  useEffect(() => {
-    if (!selection.previous) return
-
-    const timer = window.setTimeout(() => {
-      setSelection((current) => (current === selection ? { path: selection.path } : current))
-    }, feedExitDuration)
-    return () => window.clearTimeout(timer)
-  }, [selection])
-
-  const paths = selection.previous ? [selection.previous, selection.path] : [selection.path]
-
-  return (
-    <div
-      className="discover-feed"
-      style={{ '--feed-exit-duration': feedExitDuration + 'ms' } as CSSProperties}
-    >
-      {paths.map((feedPath) => {
-        const exiting = feedPath !== selection.path
-        return (
-          <div key={feedPath} className={exiting ? 'discover-feed-exit' : undefined} inert={exiting}>
-            <FeedList path={feedPath} clear={clear} />
-          </div>
-        )
-      })}
-    </div>
-  )
+type FeedProps = {
+  path: string
+  active: boolean
+  scope: string
+  keyword: string
+  filtered: boolean
+  clear: () => void
+  showAll: () => void
 }
 
-function FeedList({ path, clear }: { path: string; clear: () => void }) {
-  const first = useResource<Feed>(path)
-  const [pages, setPages] = useState<Feed[]>([])
-  const action = useAction()
-  const rows = [...(first.data?.items || []), ...pages.flatMap((page) => page.items || [])]
-  const next = (pages.at(-1) || first.data)?.next_cursor
-  if (first.loading) {
-    return (
-      <div key="loading" className="discover-feed-loading">
-        <Skeleton />
-      </div>
-    )
-  }
+export function DiscoverFeed({ path, active, scope, keyword, filtered, clear, showAll }: FeedProps) {
+  const [data, setData] = useState<Results>()
+  const [error, setError] = useState<Error>()
+  const [busy, setBusy] = useState(false)
+  const depth = useRef(1)
+  const request = useRef<AbortController | null>(null)
+
+  const load = useCallback(async (previous?: Results) => {
+    request.current?.abort()
+    const controller = new AbortController()
+    request.current = controller
+    setBusy(true)
+    setError(undefined)
+    try {
+      const result = await readFeed(
+        (cursor) => student.getJson<Feed>(path + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), {
+          signal: controller.signal,
+        }),
+        depth.current,
+        previous,
+      )
+      if (controller.signal.aborted) return
+      depth.current = result.pages
+      setData(result)
+    } catch (err) {
+      if (!controller.signal.aborted) setError(err instanceof Error ? err : new Error('加载失败，请重试'))
+    } finally {
+      if (!controller.signal.aborted) setBusy(false)
+    }
+  }, [path])
+
+  useEffect(() => {
+    if (!active) return
+    function refresh() {
+      if (!document.hidden) void load()
+    }
+    const timer = window.setTimeout(refresh, 0)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', refresh)
+      request.current?.abort()
+    }
+  }, [active, load])
+
+  const scoped = scope !== 'all'
+  const emptyTitle = keyword ? '没有找到“' + keyword + '”相关的招募'
+    : filtered ? '暂时没有符合条件的招募'
+    : scoped ? (scope === 'school' ? '本校' : '该城市') + '暂时没有招募'
+    : '暂时没有公开招募'
 
   return (
-    <div key="results" className="stack discover-feed-results">
-      <Failure error={first.error} retry={first.reload} />
-      {first.data && rows.length === 0 && (
-        <Empty
-          title="暂时没有符合条件的组队"
-          text="调整搜索词、范围或筛选条件，看看其他招募。"
-          action={
-            <div className="inline" style={{ justifyContent: 'center' }}>
-              <button className="button" onClick={clear}>
-                清除筛选
-              </button>
-              <Link className="button primary" to="/publish">
-                发布招募
-              </Link>
-            </div>
-          }
-        />
-      )}
-      {Array.from(new Map(rows.map((team) => [team.id, team])).values()).map((team) => (
-        <TeamCard key={team.id} team={team} />
-      ))}
-      <Failure error={action.error} />
-      {next && (
-        <button
-          className="button"
-          disabled={action.busy}
-          onClick={() =>
-            void action.run(async () => {
-              const page = await student.getJson<Feed>(
-                path + (path.includes('?') ? '&' : '?') + 'cursor=' + encodeURIComponent(next),
-              )
-              setPages((previous) => [...previous, page])
-            })
-          }
-        >
-          {action.busy ? '加载中…' : '加载更多'}
+    <div className="discover-feed">
+      <div className="feed-heading spread">
+        <h2>{scoped ? scope === 'school' ? '本校招募' : '同城招募' : '最新招募'}</h2>
+        <button className="link-button refresh-feed" type="button" disabled={busy} onClick={() => void load()}>
+          <Icon name="refresh" size={15} />{busy ? '更新中' : '刷新'}
         </button>
+      </div>
+      <Failure error={error} retry={() => void load()} />
+      {!data && !error && <div className="discover-feed-loading"><Skeleton /></div>}
+      {data && !data.items.length && !error && !busy && (
+        <div className="feed-empty" role="status">
+          <CampusScene />
+          <h2>{emptyTitle}</h2>
+          <p>{filtered ? '换个关键词，或试试更宽松的条件。'
+            : scoped ? '扩大浏览范围，看看其他地方的队伍。' : '从一次约球、一次自习，或一场比赛开始。'}</p>
+          {filtered ? (
+            <button className="button" onClick={clear}>清除筛选</button>
+          ) : scoped ? (
+            <button className="button" onClick={showAll}>查看全部地区</button>
+          ) : (
+            <Link className="button primary" to="/publish"><Icon name="plus" size={17} />发起招募</Link>
+          )}
+        </div>
+      )}
+      {data && (
+        <div className="stack discover-feed-results" aria-busy={busy}>
+          {data.items.map((team) => <TeamCard key={team.id} team={team} />)}
+          {data.next_cursor && (
+            <button className="button" disabled={busy} onClick={() => void load(data)}>
+              {busy ? '加载中…' : '加载更多'}
+            </button>
+          )}
+        </div>
       )}
     </div>
   )

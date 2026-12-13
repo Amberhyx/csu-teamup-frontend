@@ -52,7 +52,8 @@ export function useRecruitEditor({ draft, source, me, reloadMe }: EditorProps) {
       asset_ids: original.asset_ids || [],
     }
   })
-  const [tags, setTags] = useState(form.tags.join('、'))
+  const categoryExtras = useRef(new Map<string, RecruitInput['extra']>())
+  const [tags, setTagText] = useState(form.tags.join('、'))
   const [saved, setSaved] = useState(draft)
   const [baseline, setBaseline] = useState(() => JSON.stringify(form))
   const [preview, setPreview] = useState(false)
@@ -86,9 +87,22 @@ export function useRecruitEditor({ draft, source, me, reloadMe }: EditorProps) {
   }, [dirty, uploads])
 
   function update<K extends keyof RecruitInput>(key: K, value: RecruitInput[K]) {
-    setForm((previous) => ({ ...previous, [key]: value, ...(key === 'category' ? { extra: {} } : {}) }))
-    setErrors((previous) => ({ ...previous, [key]: '' }))
+    if (key === 'category' && typeof value === 'string') {
+      if (value === form.category) return
+      categoryExtras.current.set(form.category, form.extra)
+      const extra = categoryExtras.current.get(value) || {}
+      setForm((previous) => ({ ...previous, category: value, extra }))
+    } else {
+      setForm((previous) => ({ ...previous, [key]: value }))
+    }
+    setErrors((previous) => ({ ...previous, [key]: '', ...(key === 'category' ? { extra: '' } : {}) }))
     setInfo('')
+  }
+
+  function setTags(value: string) {
+    setTagText(value)
+    setInfo('')
+    setErrors((previous) => ({ ...previous, tags: '' }))
   }
 
   async function save() {
@@ -98,7 +112,7 @@ export function useRecruitEditor({ draft, source, me, reloadMe }: EditorProps) {
     })
     setSaved(result)
     setBaseline(JSON.stringify(payload))
-    setInfo('草稿已保存')
+    setInfo('')
     return result
   }
 
@@ -132,6 +146,12 @@ export function useRecruitEditor({ draft, source, me, reloadMe }: EditorProps) {
       const text = form[field].toLowerCase()
       if (/(?:^|\D)1[3-9]\d{9}(?:$|\D)/u.test(text) || privateValues.some((value) => text.includes(value)))
         problems[field] ||= '请把联系信息填写在受控联系入口'
+    }
+    for (const value of Object.values(form.extra)) {
+      if (/(?:^|\D)1[3-9]\d{9}(?:$|\D)/u.test(value) || privateValues.some((contact) => value.toLowerCase().includes(contact))) {
+        problems.extra = '请把联系信息填写在受控联系入口'
+        break
+      }
     }
     const end = form.time_type === 'FIXED' && form.end_at ? Date.parse(form.end_at) : undefined
     if (form.time_type === 'FIXED') {
