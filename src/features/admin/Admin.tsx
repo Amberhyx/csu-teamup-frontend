@@ -1,8 +1,9 @@
+import { useEffect } from 'react'
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { admin } from '../../shared/api'
 import { useAction, useAdminSession, usePageTransition } from '../../shared/hooks'
 import { Failure } from '../../shared/ui/Feedback'
-import { Icon } from '../../shared/ui/Icon'
+import { BrandMark } from '../../shared/ui/BrandMark'
 import { AdminList } from './AdminList'
 import { AdminRoles } from './AdminRoles'
 import { AdminLogin, AdminPassword } from './Auth'
@@ -17,6 +18,11 @@ import './admin.css'
 
 export default function Admin() {
   const session = useAdminSession()
+  useEffect(() => {
+    const previous = document.title
+    document.title = '麓伴 · 运营后台'
+    return () => { document.title = previous }
+  }, [])
   if (!session) return <AdminLogin />
   if (session.must_change_password) return <AdminPassword first />
   return (
@@ -60,10 +66,8 @@ function AdminLayout() {
     <div className="admin-shell">
       <aside className="admin-sidebar">
         <Link to="/admin" className="admin-brand">
-          <span className="avatar">
-            <Icon name="shield" size={19} />
-          </span>{' '}
-          校园找队友 · 运营
+          <BrandMark />
+          <span>运营后台</span>
         </Link>
         <nav aria-label="运营导航">
           {nav.map(([path, label]) => (

@@ -15,10 +15,21 @@
 .admin-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-weight: 750;
+  gap: 10px;
+  font-weight: 600;
   padding: 2px 3px;
   white-space: nowrap;
+}
+.admin-brand > span + span {
+  border-left: 1px solid var(--line);
+  padding-left: 10px;
+  font-size: .92rem;
+  color: var(--muted);
+}
+.admin-sidebar .brand-mark { font-size: 1.25rem; }
+.admin-auth .admin-brand {
+  justify-content: center;
+  margin-bottom: 20px;
 }
 .admin-sidebar nav {
   display: grid;

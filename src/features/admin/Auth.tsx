@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router'
 import { admin } from '../../shared/api'
 import { useAction } from '../../shared/hooks'
+import { BrandMark } from '../../shared/ui/BrandMark'
 import { Failure } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
 import { Section } from '../../shared/ui/Layout'
@@ -10,7 +11,8 @@ export function AdminLogin() {
   const action = useAction()
   return (
     <main className="admin-auth">
-      <Section title="运营后台登录">
+      <Section>
+        <h1 className="admin-brand"><BrandMark /><span>运营后台登录</span></h1>
         <form
           className="form-grid"
           onSubmit={(event) => {
@@ -44,7 +46,9 @@ export function AdminPassword({ first }: { first?: boolean }) {
   const navigate = useNavigate()
   const action = useAction()
   const form = (
-    <Section title={first ? '首次登录，请更换初始密码' : '修改密码'}>
+    <Section>
+      {first && <h1 className="admin-brand"><BrandMark /><span>运营后台</span></h1>}
+      <h2>{first ? '首次登录，请更换初始密码' : '修改密码'}</h2>
       <form
         className="form-grid"
         onSubmit={(e) => {

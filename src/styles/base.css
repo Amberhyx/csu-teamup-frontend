@@ -187,8 +187,21 @@ legend {
   outline-color: var(--blue);
 }
 .brand-mark {
-  color: var(--blue);
-  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  gap: .36em;
+  color: #174f43;
+  font-size: 1.5rem;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: .055em;
+  white-space: nowrap;
+}
+.brand-mark img {
+  width: 1.75em;
+  height: 1.75em;
+  flex: none;
 }
 .page-header {
   padding: 18px 20px 14px;

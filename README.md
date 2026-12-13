@@ -1,4 +1,10 @@
-# 校园找队友前端
+<img src="public/brand/lumate.svg" width="72" height="72" alt="" />
+
+# 麓伴 · 校园组队平台前端
+
+麓伴（LuMate）帮助同学发起校园招募，找到一起参赛、运动或自习的队友。标志中的两座山峰也代表并肩同行的两位同学。
+
+[矢量标志](public/brand/lumate.svg) · [透明 PNG](docs/brand/lumate.png) · [中文组合标志](docs/brand/lumate-wordmark.png) · [主屏幕图标](public/brand/apple-touch-icon.png)
 
 React、TypeScript、Vite 和 React Router。学生端遵循后端 `design` 中的移动 H5 设计，管理端按 PRD 提供桌面运营工作台。
 

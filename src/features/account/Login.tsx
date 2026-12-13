@@ -116,14 +116,11 @@ export function Login() {
       <main className="page stack login-page">
         <Section className="auth-panel">
           <div className="auth-heading">
-            <BrandMark />
-            <div>
-              <h2>校园找队友</h2>
-              <p>{returnTo.startsWith('/publish') ? '登录后继续发布招募'
-                : returnTo.startsWith('/recruitments/') ? '登录后回到这支队伍'
-                : returnTo.startsWith('/messages') ? '登录后查看通知与私聊'
-                : '管理你的队伍、申请与消息'}</p>
-            </div>
+            <h2><BrandMark /></h2>
+            <p>{returnTo.startsWith('/publish') ? '登录后继续发布招募'
+              : returnTo.startsWith('/recruitments/') ? '登录后回到这支队伍'
+              : returnTo.startsWith('/messages') ? '登录后查看通知与私聊'
+              : '管理你的队伍、申请与消息'}</p>
           </div>
           <Segments
             label="登录或注册"

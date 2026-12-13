@@ -7,11 +7,6 @@
 .mobile-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 1.32rem;
-}
-.mobile-brand svg {
-  width: 29px;
 }
 .discover-query {
   display: flex;

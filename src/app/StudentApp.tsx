@@ -118,7 +118,6 @@ export function StudentApp() {
                 <div className="student-navigation-inner">
                     <Link className="student-brand" to={discovery}>
                         <BrandMark />
-                        校园找队友
                     </Link>
                     <nav className="bottom-nav" aria-label="主导航">
                         {tabs.map(([path, label, icon]) => (

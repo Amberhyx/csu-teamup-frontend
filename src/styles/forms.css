@@ -353,16 +353,12 @@ dialog.image-preview-dialog {
   font-size: .91rem;
 }
 .auth-heading {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin: 4px 0 26px;
+  text-align: center;
+  margin: 0 0 24px;
 }
 .auth-heading .brand-mark {
-  width: 42px;
-  height: 42px;
+  font-size: 1.8rem;
 }
-.auth-heading h2 { font-size: 1.3rem; }
 .auth-heading p {
   margin-top: 4px;
   color: var(--muted);

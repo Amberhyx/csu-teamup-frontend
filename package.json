@@ -1,5 +1,6 @@
 {
-  "name": "csu-teamup-frontend",
+  "name": "lumate-frontend",
+  "description": "麓伴 · 校园组队平台前端",
   "private": true,
   "version": "0.0.0",
   "type": "module",

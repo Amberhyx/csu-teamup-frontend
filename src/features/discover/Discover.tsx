@@ -103,7 +103,7 @@ export default function Discover({
       <div className="discover-top discover-controls">
         <header className="heading discover-header">
           <h1>
-            <span className="mobile-brand"><BrandMark />校园找队友</span>
+            <span className="mobile-brand"><BrandMark /></span>
             <span className="desktop-title">发现组队</span>
           </h1>
           <Link className="button primary discover-publish" to="/publish"
