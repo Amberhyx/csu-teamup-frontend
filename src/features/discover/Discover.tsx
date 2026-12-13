@@ -10,6 +10,7 @@ import { BrandMark } from '../../shared/ui/BrandMark'
 import { Modal } from '../../shared/ui/Modal'
 import { LocationChoice } from '../../shared/ui/SchoolFields'
 import { Segments } from '../../shared/ui/Segments'
+import { FeedbackEntry } from '../feedback/FeedbackEntry'
 import { DiscoverFeed } from './DiscoverFeed'
 import { locateCity } from './location'
 
@@ -106,10 +107,13 @@ export default function Discover({
             <span className="mobile-brand"><BrandMark /></span>
             <span className="desktop-title">发现组队</span>
           </h1>
-          <Link className="button primary discover-publish" to="/publish"
-            state={{ from: '/' + (params.size ? '?' + params.toString() : '') }}>
-            <Icon name="plus" size={18} />发布
-          </Link>
+          <div className="inline discover-actions">
+            {active && <FeedbackEntry compact />}
+            <Link className="button primary discover-publish" to="/publish"
+              state={{ from: '/' + (params.size ? '?' + params.toString() : '') }}>
+              <Icon name="plus" size={18} />发布
+            </Link>
+          </div>
         </header>
         <div className="discover-query">
           <button className="link-button school-picker" onClick={() => setPanel('location')} aria-haspopup="dialog">

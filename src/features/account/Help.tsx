@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { useResource, useSession } from '../../shared/hooks'
 import { Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Header, Section } from '../../shared/ui/Layout'
+import { FeedbackEntry } from '../feedback/FeedbackEntry'
 
 export function Help() {
   const state = useResource<{ review_hours: string; appeal_help: string }>('/help')
@@ -10,6 +11,13 @@ export function Help() {
     <>
       <Header title="帮助与反馈" back="/me" />
       <main className="page stack">
+        <Section title="意见反馈">
+          <p>遇到问题或有改进建议，可以用文字或图片告诉我们。</p>
+          <div className="inline wrap feedback-links">
+            <FeedbackEntry />
+            {session && <Link className="button" to="/me/feedback">我的反馈</Link>}
+          </div>
+        </Section>
         <Failure error={state.error} retry={state.reload} />
         {state.loading && <Skeleton count={1} />}
         {state.data && (

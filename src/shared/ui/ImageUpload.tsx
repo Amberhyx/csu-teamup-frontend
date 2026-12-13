@@ -35,6 +35,9 @@ export function ImageUpload({
     void action.run(async () => {
       const uploaded = [...ids]
       try {
+        if (files.length > max - ids.length) {
+          throw new Error('还可以添加 ' + (max - ids.length) + ' 张图片，请重新选择。')
+        }
         for (const file of files) {
           const { id } = await upload(file, purpose, controller.signal)
           if (controller.signal.aborted) break
@@ -69,6 +72,7 @@ export function ImageUpload({
               aria-label={'移除图片 ' + (index + 1)}
               disabled={action.busy || disabled}
               onClick={() => {
+                action.clear()
                 setLocalFiles((previous) => {
                   const next = new Map(previous)
                   next.delete(id)
@@ -92,7 +96,7 @@ export function ImageUpload({
               multiple={max - ids.length > 1}
               disabled={action.busy || disabled}
               onChange={(event) => {
-                const files = Array.from(event.currentTarget.files || []).slice(0, max - ids.length)
+                const files = Array.from(event.currentTarget.files || [])
                 event.currentTarget.value = ''
                 add(files)
               }}

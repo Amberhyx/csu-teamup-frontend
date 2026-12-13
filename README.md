@@ -44,7 +44,7 @@ git -C ~/GolandProjects/csu-teamup apply "$PWD/patches/refresh-cookie.patch"
 | [shared](src/shared) | 请求客户端、通用 Hooks、数据模型、导航工具和复用 UI |
 | [styles](src/styles) | 学生端及公共样式，由 index.css 统一控制加载顺序 |
 
-学生端分为发现（discover）、招募详情与队伍管理（recruitment）、发布（publish）、账号（account）、个人中心（personal）和私聊（chat）。管理端的路由、页面和独立样式放在 [admin](src/features/admin)。
+学生端分为发现（discover）、招募详情与队伍管理（recruitment）、发布（publish）、账号（account）、个人中心（personal）、意见反馈（feedback）和私聊（chat）。管理端的路由、页面和独立样式放在 [admin](src/features/admin)。
 
 仅在单个业务内使用的代码就近放置。跨业务复用且不依赖具体页面的组件放入 [shared/ui](src/shared/ui)。保持 shared 不引用 features 或 app。提交前运行 `npm test`、`npm run lint` 和 `npm run build`。
 
@@ -53,6 +53,12 @@ git -C ~/GolandProjects/csu-teamup apply "$PWD/patches/refresh-cookie.patch"
 通过 HTTPS 部署学生端，并使用支持 `preferred_city_id` 的后端。将业务覆盖城市的 WGS84 行政区边界放入 `public/city-boundaries.json`。文件是城市对象数组，每项包含 `name`、`bounds: [西, 南, 东, 北]` 和 `polygons`。每个多边形包含一个外环和零个或多个内环，每个环由 `[经度, 纬度]` 坐标组成。`name` 应与后端城市字典一致，可省略末尾的「市」。
 
 首次打开发现页立即加载可见招募。默认范围下，如果有可用的城市边界文件，浏览器会在后台请求定位并在本机匹配城市，组队接口只收到匹配的城市 ID。定位失败或缺少边界文件时仍可搜索和手动选择地区。滚动阅读或应用筛选后，本次定位结果不会重新排列列表。
+
+## 意见反馈
+
+从首页「反馈」或「我的 → 帮助与反馈」打开提交窗口。游客登录后会回到原页面继续反馈，无需校园认证。每条可填写最多 1000 字，上传最多 3 张 JPG 或 PNG 图片，每张不超过 10 MB。文字和图片任选一种，也可以一起发送。
+
+后台「工作概览」显示待处理数量。「用户反馈」页（`/admin/feedback`）默认显示待处理记录，可按状态筛选。两个页面在前台时每 30 秒更新一次。系统管理员和内容管理员可以查看图片、回复并结案。用户可从消息通知或「我的反馈」（`/me/feedback`）查看处理结果。需要后端完成第 4 版数据库迁移。
 
 ## 私聊与消息缓存
 

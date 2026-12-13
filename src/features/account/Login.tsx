@@ -117,7 +117,8 @@ export function Login() {
         <Section className="auth-panel">
           <div className="auth-heading">
             <h2><BrandMark /></h2>
-            <p>{returnTo.startsWith('/publish') ? '登录后继续发布招募'
+            <p>{returnTo.includes('feedback=new') ? '登录后继续提交反馈'
+              : returnTo.startsWith('/publish') ? '登录后继续发布招募'
               : returnTo.startsWith('/recruitments/') ? '登录后回到这支队伍'
               : returnTo.startsWith('/messages') ? '登录后查看通知与私聊'
               : '管理你的队伍、申请与消息'}</p>

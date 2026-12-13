@@ -8,6 +8,7 @@ export type ListKind =
   | 'recruitments'
   | 'users'
   | 'reports'
+  | 'feedback'
   | 'appeals'
   | 'school-suggestions'
   | 'audit'
@@ -76,6 +77,17 @@ export const listConfig: Record<
       ['created_at', '提交时间'],
     ],
     statuses: { '': '全部', OPEN: '待处理', IN_REVIEW: '处理中', RESOLVED: '已处理', DISMISSED: '不成立' },
+  },
+  feedback: {
+    fields: [
+      ['created_at', '提交时间'],
+      ['user_id', '用户编号'],
+      ['message', '反馈内容'],
+      ['image_count', '图片数'],
+      ['status', '状态'],
+    ],
+    statuses: { '': '全部', OPEN: '待处理', RESOLVED: '已回复' },
+    defaultStatus: 'OPEN',
   },
   appeals: {
     fields: [
@@ -147,6 +159,9 @@ const labels: Record<string, string> = {
 }
 
 export function cell(key: string, value: BasicRow[string], kind: ListKind) {
+  if (kind === 'feedback' && key === 'message') {
+    return <span className="feedback-summary">{value || '图片反馈'}</span>
+  }
   if (value == null || value === '') return '—'
   if (key.endsWith('_at') || ['review_by'].includes(key)) return <When date={String(value)} />
   if (key === 'category') return categoryNames[String(value)] || value

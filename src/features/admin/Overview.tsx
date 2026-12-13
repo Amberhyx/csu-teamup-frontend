@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { admin } from '../../shared/api'
 import { useResource } from '../../shared/hooks'
 import { categoryNames } from '../../shared/model'
@@ -9,6 +10,7 @@ const metrics: Record<string, string> = {
   pending_verifications: '待审认证',
   overdue_verifications: '超时待审',
   open_reports: '待处理举报',
+  open_feedback: '待处理反馈',
   deletion_requests: '待注销账号',
   active_recruitments: '可加入招募',
   asset_cleanup_failures: '附件清理失败',
@@ -43,7 +45,12 @@ export function Overview() {
       {counts.loading && <Skeleton />}
       {counts.data && (
         <div className="admin-metrics">
-          {Object.entries(metrics).map(([key, label]) => (
+          {Object.entries(metrics).map(([key, label]) => key === 'open_feedback' ? (
+            <Link key={key} to="/admin/feedback" className="panel feedback-metric">
+              <small>{label} ›</small>
+              <strong>{counts.data?.[key] ?? '—'}</strong>
+            </Link>
+          ) : (
             <Section key={key}>
               <small>{label}</small>
               <strong>{counts.data?.[key] ?? '—'}</strong>

@@ -8,6 +8,7 @@ import { AdminList } from './AdminList'
 import { AdminRoles } from './AdminRoles'
 import { AdminLogin, AdminPassword } from './Auth'
 import { Dictionary } from './Dictionary'
+import { FeedbackReview } from './FeedbackReview'
 import { Overview } from './Overview'
 import { Policy } from './Policy'
 import { RecruitmentReview } from './RecruitmentReview'
@@ -40,6 +41,8 @@ export default function Admin() {
         <Route path="users" element={<AdminList key="users" kind="users" />} />
         <Route path="reports" element={<AdminList key="reports" kind="reports" />} />
         <Route path="reports/:id" element={<ReportReview />} />
+        <Route path="feedback" element={<AdminList key="feedback" kind="feedback" />} />
+        <Route path="feedback/:id" element={<FeedbackReview />} />
         <Route path="appeals" element={<AdminList key="appeals" kind="appeals" />} />
         <Route
           path="school-suggestions"

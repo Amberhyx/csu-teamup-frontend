@@ -356,6 +356,42 @@ dialog.image-preview-dialog {
   text-align: center;
   margin: 0 0 24px;
 }
+.feedback-dialog .form-grid {
+  margin-top: 12px;
+}
+.feedback-dialog small {
+  line-height: 1.6;
+}
+.feedback-count {
+  display: block;
+  text-align: right;
+  margin-top: 4px;
+}
+.feedback-links {
+  margin-top: 14px;
+}
+.feedback-row,
+.feedback-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.feedback-row p {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.panel.feedback-content .photo-grid {
+  margin-top: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 640px;
+}
+.feedback-content .asset-photo {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
 .auth-heading .brand-mark {
   font-size: 1.8rem;
 }

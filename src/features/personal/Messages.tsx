@@ -39,6 +39,7 @@ const noticeNames: Record<string, string> = {
   TRANSFER_WITHDRAWN: '负责人转让已撤回',
   CONTACTS_CHANGED: '队伍联系入口已更新',
   REPORT_RESOLVED: '举报已有处理结果',
+  FEEDBACK_RESOLVED: '管理员回复了你的反馈',
   APPEAL_RESOLVED: '申诉已有处理结果',
   SCHOOL_SUGGESTION_RESOLVED: '学校补录已有处理结果',
 }
@@ -54,6 +55,8 @@ function noticeTarget(item: Notification): { path: string; caption: string } {
   if (item.type === 'SCHOOL_SUGGESTION_RESOLVED')
     return { path: '/me/school-suggestions/' + item.reference_id, caption: '查看补录结果' }
   if (item.type.startsWith('VERIFICATION_')) return { path: '/me/verification', caption: '查看认证' }
+  if (item.type === 'FEEDBACK_RESOLVED')
+    return { path: '/me/feedback/' + item.reference_id, caption: '查看回复' }
   if (item.type.startsWith('REPORT_'))
     return { path: '/me/reports/' + item.reference_id, caption: '查看举报' }
   if (item.type.startsWith('APPEAL_')) return { path: '/me/appeals', caption: '查看申诉' }

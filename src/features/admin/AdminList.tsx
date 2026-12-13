@@ -56,6 +56,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
   const state = useResource<(ListRow | { recruitment: ListRow })[]>(
     query(path, { status, offset, limit: 21, ...params, actor_id: myAudit ? undefined : params.actor_id }),
     admin,
+    kind === 'feedback' ? 30000 : 0,
   )
   const rows = (state.data || [])
     .slice(0, 20)
@@ -64,7 +65,7 @@ export function AdminList({ kind }: { kind: ListKind }) {
         ? item.recruitment
         : (item as ListRow),
     )
-  const detail = ['verification-requests', 'recruitments', 'reports', 'admins'].includes(kind)
+  const detail = ['verification-requests', 'recruitments', 'reports', 'feedback', 'admins'].includes(kind)
   function actions(row: ListRow): RowAction[] {
     const base = '/' + kind + '/' + row.id
     if (kind === 'users')

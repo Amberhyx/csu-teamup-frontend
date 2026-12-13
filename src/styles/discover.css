@@ -8,6 +8,20 @@
   display: flex;
   align-items: center;
 }
+.feedback-trigger {
+  color: var(--blue-dark);
+  font-size: .92rem;
+  padding-inline: 8px;
+}
+.feedback-trigger:hover {
+  background: var(--blue-soft);
+  border-radius: 10px;
+}
+@media (width < 360px) {
+  .discover-actions { gap: 4px; }
+  .discover-actions .feedback-trigger { padding-inline: 4px; }
+  .discover-actions .discover-publish { padding-inline: 11px; }
+}
 .discover-query {
   display: flex;
   align-items: center;

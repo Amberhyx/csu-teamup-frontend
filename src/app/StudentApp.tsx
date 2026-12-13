@@ -20,6 +20,7 @@ import { Header } from '../shared/ui/Layout'
 import { RequireStudent } from '../shared/ui/RequireStudent'
 
 const Help = lazy(() => import('../features/account/Help').then(m => ({ default: m.Help })))
+const MyFeedback = lazy(() => import('../features/feedback/MyFeedback'))
 const Login = lazy(() => import('../features/account/Login').then(m => ({ default: m.Login })))
 const ProfilePage = lazy(() => import('../features/account/ProfilePage').then(m => ({ default: m.ProfilePage })))
 const Settings = lazy(() => import('../features/account/Settings').then(m => ({ default: m.Settings })))
@@ -190,6 +191,7 @@ export function StudentApp() {
                             <Route path="/login" element={<Login/>}/>
                             <Route path="/account-appeal" element={<AccountAppeal/>}/>
                             <Route path="/me/help" element={<Help/>}/>
+                            <Route path="/me/feedback/:id?" element={<RequireStudent><MyFeedback/></RequireStudent>}/>
                             <Route
                                 path="/publish"
                                 element={

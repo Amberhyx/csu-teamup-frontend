@@ -4,6 +4,7 @@ export const nav = [
   ['recruitments', '招募管理'],
   ['users', '用户管理'],
   ['reports', '举报工单'],
+  ['feedback', '用户反馈'],
   ['appeals', '申诉处理'],
   ['dictionary', '学校与分类'],
   ['school-suggestions', '补录申请'],

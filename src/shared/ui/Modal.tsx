@@ -7,12 +7,14 @@ export function Modal({
   children,
   className,
   onBackdropClick,
+  closeDisabled = false,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
   className?: string
   onBackdropClick?: () => void
+  closeDisabled?: boolean
 }) {
   const [closing, setClosing] = useState(false)
   const close = useRef(onClose)
@@ -25,7 +27,7 @@ export function Modal({
     return () => window.clearTimeout(timer)
   }, [closing])
   const requestClose = () => {
-    if (closing) return
+    if (closing || closeDisabled) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       onClose()
       return
@@ -55,7 +57,7 @@ export function Modal({
       <Section>
         <div className="spread">
           <h2>{title}</h2>
-          <button type="button" className="link-button" onClick={requestClose}>
+          <button type="button" className="link-button" disabled={closeDisabled} onClick={requestClose}>
             关闭
           </button>
         </div>
