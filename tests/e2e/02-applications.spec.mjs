@@ -63,14 +63,36 @@ test('02 最后一席只通过一人', async ({ app }) => {
   const path = '/recruitments/' + team.id
   for (const user of [2, 3]) await app.api(user, path + '/applications', { version: 1, message: '周末有空' })
   const pages = await Promise.all([app.page(1), app.page(1, true)])
+  // Wait for both devices to see the same two candidates before either
+  // can approve. Hold both real POSTs at the browser boundary, then release.
+  const gate = Promise.withResolvers()
+  const attempts = []
+  const approve = /\/api\/v1\/applications\/\d+\/accept$/
   await Promise.all(
-    pages.map(async (p, i) => {
+    pages.map(async (p) => {
       await p.goto(path + '/applications')
       await expect(button(p, '同意')).toHaveCount(2)
-      p.once('dialog', (d) => d.accept())
-      await button(p, '同意').nth(i).click()
+      await p.route(approve, async (route) => {
+        attempts.push(route.request().url())
+        if (attempts.length === pages.length) gate.resolve()
+        await gate.promise
+        await route.continue()
+      }, { times: 1 })
     }),
   )
+  const replies = await Promise.all(
+    pages.map(async (p, i) => {
+      p.once('dialog', (d) => d.accept())
+      const [reply] = await Promise.all([
+        p.waitForResponse((r) => approve.test(r.url()) && r.request().method() === 'POST'),
+        button(p, '同意').nth(i).click(),
+      ])
+      return reply
+    }),
+  )
+  expect(new Set(attempts).size).toBe(2)
+  expect(replies.map((r) => r.status()).sort()).toEqual([200, 409])
+  expect(await replies.find((r) => r.status() === 409).json()).toMatchObject({ code: 'recruitment_full' })
   await expect
     .poll(async () =>
       Number((await app.row("select count(*) from applications where status='ACCEPTED'")).count),
@@ -80,6 +102,8 @@ test('02 最后一席只通过一人', async ({ app }) => {
     .poll(async () => Promise.all(pages.map((p) => p.locator('body').innerText())).then((b) => b.join(' ')))
     .toContain('名额已满')
   expect(await app.rows("select id from applications where status='PENDING'")).toHaveLength(1)
+  expect(await app.rows('select id from memberships where user_id in (102,103) and left_at is null')).toHaveLength(1)
+  expect(Number((await app.row('select member_count from recruitments where id=$1', [team.id])).member_count)).toBe(2)
   expect(await app.rows("select id from notifications where type='APPLICATION_ACCEPTED'")).toHaveLength(1)
 })
 
