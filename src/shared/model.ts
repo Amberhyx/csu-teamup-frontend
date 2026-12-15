@@ -174,7 +174,19 @@ export type Notification = {
   created_at: string
 }
 
+export const reportReasons: Record<string, string> = {
+  FRAUD: '虚假信息',
+  HARASSMENT: '骚扰',
+  FEES: '收费争议',
+  PRIVACY: '隐私泄露',
+  OTHER: '其他',
+}
+
 export type ChatConversation = {
+  muted: boolean
+  can_send: boolean
+  blocked_by_me: boolean
+  can_view_profile: boolean
   id: string
   recruitment_id: string
   recruitment_title: string

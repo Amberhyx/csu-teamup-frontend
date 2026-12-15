@@ -39,6 +39,7 @@ function ConversationRow({ conversation }: { conversation: ChatConversation }) {
       <div className="chat-list-body">
         <div className="spread">
           <strong>{conversation.peer.nickname || '同校同学'}</strong>
+          {conversation.muted && <small className="muted">免打扰</small>}
           <small>{dateLabel(conversation.last_message_at || conversation.created_at)}</small>
         </div>
         <p className="chat-list-preview">{conversation.last_message_preview || '开始私聊'}</p>

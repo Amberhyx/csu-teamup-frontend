@@ -6,6 +6,7 @@ import { Icon } from '../../shared/ui/Icon'
 import { Header } from '../../shared/ui/Layout'
 import { Avatar } from '../../shared/ui/Media'
 import { type CachedMessage } from './cache'
+import { ChatActions } from './ChatActions'
 import { useChatMessages } from './useChatMessages'
 
 export function ChatRoute({ me }: { me?: Me }) {
@@ -22,6 +23,8 @@ export default function ChatPage({ me }: { me?: Me }) {
   const scroller = useRef<HTMLDivElement>(null)
   const anchor = useRef<number | null>(null)
   const conversation = chat.conversation
+  const [menu, setMenu] = useState<string>()
+  const disabled = !conversation?.can_send
 
   useLayoutEffect(() => {
     if (anchor.current !== null && scroller.current) {
@@ -58,7 +61,7 @@ export default function ChatPage({ me }: { me?: Me }) {
 
   const submit = () => {
     const value = text.trim()
-    if (!value) return
+    if (!value || disabled) return
     setText('')
     setStick(true)
     void chat.send(value)
@@ -74,9 +77,9 @@ export default function ChatPage({ me }: { me?: Me }) {
         back="/messages?tab=chat"
         right={
           conversation && (
-            <Link className="link-button accent" to={'/recruitments/' + conversation.recruitment_id}>
-              查看招募
-            </Link>
+            <button className="link-button accent" onClick={() => setMenu('')}>
+              会话设置
+            </button>
           )
         }
       />
@@ -92,7 +95,7 @@ export default function ChatPage({ me }: { me?: Me }) {
           {!!conversation && (
             <Link className="chat-recruitment" to={'/recruitments/' + conversation.recruitment_id}>
               <Icon name="message" size={15} />
-              {conversation.recruitment_title || '招募私聊'}
+              {conversation.recruitment_title || '招募暂不可用'}
             </Link>
           )}
           {chat.hasMore && (
@@ -119,9 +122,19 @@ export default function ChatPage({ me }: { me?: Me }) {
               peer={conversation?.peer}
               context={conversation?.recruitment_id}
               retry={chat.retry}
+              report={setMenu}
+              disabled={disabled}
             />
           ))}
         </div>
+        {conversation && disabled && (
+          <div className="spread panel">
+            <small>{conversation.blocked_by_me ? '已拉黑对方，可在账号与隐私中解除' : '暂时无法私聊'}</small>
+            <button className="link-button" onClick={() => void chat.reload()}>
+              刷新
+            </button>
+          </div>
+        )}
         <form
           className="chat-composer"
           onSubmit={(event) => {
@@ -130,6 +143,7 @@ export default function ChatPage({ me }: { me?: Me }) {
           }}
         >
           <textarea
+            disabled={disabled}
             aria-label="消息内容"
             rows={1}
             maxLength={2000}
@@ -143,11 +157,20 @@ export default function ChatPage({ me }: { me?: Me }) {
               }
             }}
           />
-          <button className="button primary" disabled={!text.trim() || !meId}>
+          <button className="button primary" disabled={!text.trim() || !meId || disabled}>
             发送
           </button>
         </form>
       </main>
+      {conversation && menu !== undefined && (
+        <ChatActions
+          conversation={conversation}
+          messages={chat.messages}
+          initial={menu}
+          close={() => setMenu(undefined)}
+          reload={chat.reload}
+        />
+      )}
     </>
   )
 }
@@ -159,6 +182,8 @@ function MessageRow({
   peer,
   context,
   retry,
+  report,
+  disabled,
 }: {
   message: CachedMessage
   mine: boolean
@@ -166,7 +191,12 @@ function MessageRow({
   peer?: ChatConversation['peer']
   context?: string
   retry: (clientId: string) => Promise<void>
+  report: (id: string) => void
+  disabled: boolean
 }) {
+  const longPress = useRef<number | undefined>(undefined)
+  const clear = () => window.clearTimeout(longPress.current)
+  const selectable = !mine && !message.pending && !message.failed
   const gap = previous ? Date.parse(message.created_at) - Date.parse(previous.created_at) : Infinity
   const showTime = !previous || gap > 5 * 60 * 1000
   return (
@@ -174,12 +204,36 @@ function MessageRow({
       {showTime && <div className="chat-time">{dateLabel(message.created_at)}</div>}
       <div className={'chat-row' + (mine ? ' mine' : '')}>
         {!mine && peer && <Avatar person={peer} context={context} />}
-        <div className={'chat-bubble' + (mine ? ' mine' : '')}>
+        <div
+          className={'chat-bubble' + (mine ? ' mine' : '')}
+          onPointerDown={(e) => {
+            if (selectable && e.pointerType === 'touch') {
+              clear()
+              longPress.current = window.setTimeout(() => report(message.id), 550)
+            }
+          }}
+          onPointerUp={clear}
+          onPointerCancel={clear}
+          onPointerLeave={clear}
+          onContextMenu={(e) => {
+            if (selectable) {
+              e.preventDefault()
+              clear()
+              report(message.id)
+            }
+          }}
+        >
           <p>{message.body}</p>
           <div className="chat-bubble-meta">
             <small>{clockLabel(message.created_at)}</small>
             {mine && message.pending && !message.failed && <small>发送中…</small>}
-            {mine && message.failed && message.client_id && (
+            {selectable && (
+              <button type="button" className="link-button" onClick={() => report(message.id)}>
+                举报
+              </button>
+            )}
+            {mine && message.stopped && <small>未发送，已停止重试</small>}
+            {mine && message.failed && message.client_id && !message.stopped && !disabled && (
               <button
                 type="button"
                 className="link-button chat-retry"

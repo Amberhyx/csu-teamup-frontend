@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { admin } from '../../shared/api'
 import { useAction, useResource } from '../../shared/hooks'
-import { contactNames, type Contact } from '../../shared/model'
+import { contactNames, dateLabel, type Contact } from '../../shared/model'
 import { Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
 import { Section } from '../../shared/ui/Layout'
@@ -21,6 +21,9 @@ export function ReportReview() {
   const contact = useResource<Contact[]>(reviewContact ? base + '/contact' : null, admin)
   const action = useAction()
   const item = state.error ? undefined : state.data?.report
+  const evidence = useResource<{ sent_at: string; body: string; sender_role: string }[]>(
+    item?.object_type === 'CHAT' ? base + '/evidence' : null, admin,
+  )
   const open = item?.status === 'OPEN' || item?.status === 'IN_REVIEW'
   function choose(value: string) {
     action.clear()
@@ -46,6 +49,20 @@ export function ReportReview() {
             {cell('object_type', item.object_type, 'reports')} {item.object_id}
           </p>
           <p className="article">{item.description}</p>
+          {item.object_type === 'CHAT' && (
+            <div className="stack">
+              <h3>举报人选择的消息 · 招募 {item.context_id}</h3>
+              <Failure error={evidence.error} retry={evidence.reload} />
+              {evidence.loading && <Skeleton count={1} />}
+              {evidence.data?.length === 0 && <p>证据已清理</p>}
+              {!evidence.error && evidence.data?.map((row, index) => (
+                <article className="panel" key={index}>
+                  <small>{row.sender_role} · {dateLabel(row.sent_at)}</small>
+                  <p className="article">{row.body}</p>
+                </article>
+              ))}
+            </div>
+          )}
           {item.resolution && <p>处理结论 {item.resolution}</p>}
           <div className="photo-grid">
             {state.data?.asset_ids?.map((asset) => (

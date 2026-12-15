@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { query, student } from '../../shared/api'
 import { useAction, useResource } from '../../shared/hooks'
-import { statusNames } from '../../shared/model'
+import { reportReasons, statusNames } from '../../shared/model'
 import { Empty, Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
 import { ImageUpload } from '../../shared/ui/ImageUpload'
@@ -11,13 +11,6 @@ import { SecureImage } from '../../shared/ui/Media'
 import { Pager } from '../../shared/ui/Pager'
 import { When } from '../../shared/ui/When'
 
-const reportReasons: Record<string, string> = {
-  FRAUD: '虚假信息',
-  HARASSMENT: '骚扰',
-  FEES: '收费争议',
-  PRIVACY: '隐私泄露',
-  OTHER: '其他',
-}
 type Report = {
   id: string
   status: string

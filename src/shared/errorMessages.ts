@@ -51,6 +51,7 @@ const messages: Record<string, string> = {
   confirmation_required: '本次修改会影响招募条件或可见范围，请核对变更并确认后再提交。',
   draft_limit_reached: '草稿箱已满，请先删除不再需要的草稿，再保存当前内容。',
   appeal_pending: '已有待处理的申诉，请在申诉记录中查看进度，无需重复提交。',
+  chat_unavailable: '暂时无法私聊',
   cannot_message_self: '这是你自己发起的招募，无法与自己私聊。',
   version_conflict: '这条记录已被修改。请先保留刚填写的内容，再刷新页面核对最新版本。',
   state_conflict: '记录状态已变化，当前操作无法继续。请刷新页面，查看是否已处理或已失效。',

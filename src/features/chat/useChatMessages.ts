@@ -3,7 +3,7 @@ import { type ChatConversation } from '../../shared/model'
 import { asError, compareID, subscribeChat, type CachedMessage } from './cache'
 import { fetchConversation, markConversationRead } from './conversations'
 import { loadOlderMessages, mergeMessages, primeMessages, syncMessages } from './messages'
-import { enqueueMessage, flushOutbox, retryMessage } from './outbox'
+import { enqueueMessage, flushOutbox, retryMessage, stopOutbox } from './outbox'
 
 export function useChatMessages(id: string | undefined, meId: string | undefined) {
   const [conversation, setConversation] = useState<ChatConversation>()
@@ -51,13 +51,11 @@ export function useChatMessages(id: string | undefined, meId: string | undefined
       const cached = await primeMessages(id)
       setMessages(cached.messages)
       setHasMore(cached.hasMore)
-      await fetchConversation(id)
-        .then((value) => {
-          setConversation(value)
-          readCursor.current = value.my_last_read_message_id
-        })
-        .catch(() => {})
-      await flushOutbox(id)
+      const value = await fetchConversation(id)
+      setConversation(value)
+      readCursor.current = value.my_last_read_message_id
+      if (value.can_send) await flushOutbox(id)
+      else await stopOutbox(id)
       await sync()
       setError(undefined)
     } catch (failure) {
@@ -104,6 +102,9 @@ export function useChatMessages(id: string | undefined, meId: string | undefined
         )
       } else if (event.type === 'conversation.updated' && event.conversation.id === id) {
         setConversation(event.conversation)
+      } else if (event.type === 'send.failed' && event.conversation_id === id) {
+        setError(event.error)
+        void fetchConversation(id).catch(() => {})
       } else if (event.type === 'socket.connected') {
         void sync()
       }

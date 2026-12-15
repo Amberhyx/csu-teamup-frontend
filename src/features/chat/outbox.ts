@@ -18,7 +18,10 @@ export async function enqueueMessage(conversationId: string, body: string, sende
   await db.messages.put(optimistic)
   await db.outbox.add({ conversationId, clientId, senderId, body, createdAt: optimistic.created_at })
   const current = await primeMessages(conversationId)
-  remember(conversationId, { messages: sortMessages([...current.messages, optimistic]), hasMore: current.hasMore })
+  remember(conversationId, {
+    messages: sortMessages([...current.messages, optimistic]),
+    hasMore: current.hasMore,
+  })
   emit({ type: 'message.created', conversation_id: conversationId, message: optimistic })
   void applyMessageToConversation(optimistic)
   void flushOutbox(conversationId)
@@ -40,6 +43,29 @@ async function updateLocalMessage(message: CachedMessage, patch: Partial<CachedM
 
 const flushing = new Set<string>()
 
+export async function stopOutbox(conversationId: string) {
+  const pending = await db.transaction('rw', db.outbox, db.messages, async () => {
+    const batch = db.outbox.where('conversationId').equals(conversationId)
+    const keys = (await batch.toArray()).map((row) => 'local-' + row.clientId)
+    const messages = await db.messages.bulkGet(keys)
+    await batch.delete()
+    return messages
+  })
+  for (const message of pending) {
+    if (message) await updateLocalMessage(message, { pending: false, failed: true, stopped: true })
+  }
+}
+
+export async function stopPeer(peerId: string) {
+  const threads = await db.conversations.filter((row) => row.peer.id === peerId).toArray()
+  for (const thread of threads) {
+    await stopOutbox(thread.id)
+    const conversation = { ...thread, blocked_by_me: true, can_send: false }
+    await db.conversations.put(conversation)
+    emit({ type: 'conversation.updated', conversation })
+  }
+}
+
 export async function flushOutbox(conversationId: string) {
   if (flushing.has(conversationId)) return
   flushing.add(conversationId)
@@ -55,7 +81,7 @@ export async function flushOutbox(conversationId: string) {
       if (!rows.length) break
       for (const item of rows) {
         const local = await db.messages.get('local-' + item.clientId)
-        if (!local) {
+        if (!local || local.stopped) {
           if (item.seq !== undefined) await db.outbox.delete(item.seq)
           continue
         }
@@ -79,13 +105,20 @@ export async function flushOutbox(conversationId: string) {
         } catch (error) {
           const failure = asError(error)
           const status = error instanceof ApiError ? error.status : 0
-          if (status >= 400 && status < 500) {
+          if (error instanceof ApiError && (error.code === 'chat_unavailable' || status === 404)) {
+            await stopOutbox(conversationId)
+          } else if (status >= 400 && status < 500) {
             if (item.seq !== undefined) await db.outbox.delete(item.seq)
             await updateLocalMessage(local, { pending: false, failed: true })
           } else {
             await updateLocalMessage(local, { pending: true, failed: true })
           }
-          emit({ type: 'send.failed', conversation_id: conversationId, client_id: item.clientId, error: failure })
+          emit({
+            type: 'send.failed',
+            conversation_id: conversationId,
+            client_id: item.clientId,
+            error: failure,
+          })
           stopped = true
           break
         }
@@ -100,8 +133,12 @@ export async function flushOutbox(conversationId: string) {
 
 export async function retryMessage(conversationId: string, clientId: string) {
   const local = await db.messages.get('local-' + clientId)
-  if (!local) return
-  await db.outbox.where('conversationId').equals(conversationId).filter((item) => item.clientId === clientId).delete()
+  if (!local || local.stopped) return
+  await db.outbox
+    .where('conversationId')
+    .equals(conversationId)
+    .filter((item) => item.clientId === clientId)
+    .delete()
   await db.outbox.add({
     conversationId,
     clientId,

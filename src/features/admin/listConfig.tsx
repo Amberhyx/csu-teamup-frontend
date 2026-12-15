@@ -150,6 +150,7 @@ const labels: Record<string, string> = {
   PHONE_CHANGE: '手机号换绑',
   PHONE_BIND: '手机号绑定',
   USER: '用户',
+  CHAT: '私聊消息',
   CONTACT: '联系入口',
   FRAUD: '虚假信息',
   HARASSMENT: '骚扰',

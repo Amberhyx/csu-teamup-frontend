@@ -8,6 +8,7 @@ import { Modal } from '../../shared/ui/Modal'
 import { ChallengeFields } from './AuthFields'
 import { PasswordDialog } from './PasswordDialog'
 import { NotificationSettings } from './NotificationSettings'
+import { ChatSettings } from './ChatSettings'
 import { blankProof, type Channel, validProof } from './validation'
 
 export function Settings({
@@ -96,6 +97,7 @@ export function Settings({
           </button>
         </Section>
         <NotificationSettings email={email} />
+        <ChatSettings />
         <Section title="账号操作">
           <div className="inline wrap">
             <button

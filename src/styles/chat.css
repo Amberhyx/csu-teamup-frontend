@@ -46,6 +46,30 @@
   flex: none;
   font-size: 0.85rem;
 }
+.chat-excerpts {
+  overflow: auto;
+  max-height: 32dvh;
+}
+.chat-excerpt {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: 10px;
+}
+.chat-excerpt:has(:checked) {
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+.chat-excerpt input, .inline input[type=checkbox] {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+.chat-bubble-meta .link-button {
+  font-size: 12px;
+}
 .chat-bubble {
   max-width: 78%;
   padding: 8px 11px;

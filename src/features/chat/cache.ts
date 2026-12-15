@@ -1,7 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { type ChatConversation, type ChatMessage } from '../../shared/model'
 
-export type CachedMessage = ChatMessage & { pending?: boolean; failed?: boolean }
+export type CachedMessage = ChatMessage & { pending?: boolean; failed?: boolean; stopped?: boolean }
 export type CachedConversation = ChatConversation & { lastMessageAt: string }
 type OutboxItem = {
   seq?: number
