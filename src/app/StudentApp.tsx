@@ -1,13 +1,7 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router'
-import { PublicProfile } from '../features/account/PublicProfile'
-import { SuggestionResult } from '../features/account/SuggestionResult'
 import { useChatConnection, useChatUnread } from '../features/chat/useChatConnection'
 import Discover from '../features/discover/Discover'
-import { Drafts } from '../features/personal/Drafts'
-import { MyHome } from '../features/personal/MyHome'
-import { Members } from '../features/recruitment/Members'
-import { TransferPage } from '../features/recruitment/TransferPage'
 import { student } from '../shared/api'
 import { usePageTransition, useResource, useSession } from '../shared/hooks'
 import { Categories } from '../shared/categories'
@@ -18,6 +12,13 @@ import { Icon } from '../shared/ui/Icon'
 import { Header } from '../shared/ui/Layout'
 import { RequireStudent } from '../shared/ui/RequireStudent'
 
+const PublicProfile = lazy(() => import('../features/account/PublicProfile').then(m => ({ default: m.PublicProfile })))
+const SuggestionResult = lazy(() => import('../features/account/SuggestionResult').then(m => ({ default: m.SuggestionResult })))
+const MyHome = lazy(() => import('../features/personal/MyHome').then(m => ({ default: m.MyHome })))
+const Drafts = lazy(() => import('../features/personal/Drafts').then(m => ({ default: m.Drafts })))
+const Members = lazy(() => import('../features/recruitment/Members').then(m => ({ default: m.Members })))
+const TransferPage = lazy(() => import('../features/recruitment/TransferPage').then(m => ({ default: m.TransferPage })))
+const Calendar = lazy(() => import('../features/calendar/Calendar'))
 const Help = lazy(() => import('../features/account/Help').then(m => ({ default: m.Help })))
 const MyFeedback = lazy(() => import('../features/feedback/MyFeedback'))
 const Login = lazy(() => import('../features/account/Login').then(m => ({ default: m.Login })))
@@ -195,6 +196,7 @@ export function StudentApp() {
                                 }
                             />
                             <Route path="/me" element={<MyHome me={me.data} error={me.error} reload={reload}/>}/>
+                            <Route path="/me/calendar" element={<RequireStudent><Calendar/></RequireStudent>}/>
                             <Route path="/me/card" element={<RequireStudent><MyCard me={me.data}/></RequireStudent>}/>
                             <Route path="/me/favorites" element={<RequireStudent><Favorites/></RequireStudent>}/>
                             <Route path="/me/subscriptions" element={<RequireStudent><Subscriptions me={me.data}/></RequireStudent>}/>

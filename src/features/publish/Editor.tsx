@@ -20,6 +20,7 @@ import { joinModes, length, locations, timeTypes, toApiDate, toInputDate } from 
 import { Options } from './Options'
 import { type EditorProps, useRecruitEditor } from './useRecruitEditor'
 import { TemplateTools } from './TemplateTools'
+import { WeeklyFields, WeeklyPreview } from './WeeklyFields'
 
 export function Editor(props: EditorProps) {
   const { source, me, reloadMe } = props
@@ -164,6 +165,7 @@ export function Editor(props: EditorProps) {
                     : 1 + form.external_count
                 }
               />
+              {normalized.time_type === 'WEEKLY' && <WeeklyPreview form={normalized} source={source} />}
             </Section>
             {form.asset_ids.length > 0 && (
               <Section title="活动图片">
@@ -260,7 +262,9 @@ export function Editor(props: EditorProps) {
                 options={timeTypes}
                 update={(value) => update('time_type', value)}
               />
-              {form.time_type === 'FIXED' ? (
+              {form.time_type === 'WEEKLY' ? (
+                <WeeklyFields form={form} update={update} error={errors.start_at} source={source} />
+              ) : form.time_type === 'FIXED' ? (
                 <div className="columns date-columns">
                   {date('start_at', '开始时间 *')}
                   {date('end_at', '结束时间 *')}
@@ -269,6 +273,11 @@ export function Editor(props: EditorProps) {
                 text('time_note', '时间说明', 100, false, true)
               )}
               {form.time_type === 'RECURRING' && date('start_at', '首次活动（选填）')}
+              {['RECURRING', 'FLEXIBLE'].includes(form.time_type) && (
+                <small>
+                  时间待定，保留文字说明。确定时刻后可改为指定时间或每周重复，开启冲突提示和提醒。
+                </small>
+              )}
               <Options
                 label="活动地点"
                 value={form.location_type}
@@ -322,9 +331,11 @@ export function Editor(props: EditorProps) {
               </p>
               {date('deadline', '招募截止（选填）')}
               <small>
-                {form.time_type === 'FIXED'
-                  ? '留空默认招募至活动结束，最长 90 天。'
-                  : '留空默认在发布后 7 天截止，最长 90 天。'}
+                {form.time_type === 'WEEKLY'
+                  ? '招募截止仅决定还能否报名。留空默认至最后一场结束，最长 90 天。'
+                  : form.time_type === 'FIXED'
+                    ? '留空默认招募至活动结束，最长 90 天。'
+                    : '留空默认在发布后 7 天截止，最长 90 天。'}
               </small>
               <Options
                 label="加入方式"

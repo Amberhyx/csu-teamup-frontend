@@ -16,7 +16,7 @@ import {
   visibilityNames,
 } from '../../shared/model'
 import { safePath } from '../../shared/navigation'
-import { blank, length, list } from './form'
+import { blank, length, list, weeklySchedule } from './form'
 
 export type EditorProps = {
   seed?: Partial<RecruitInput>
@@ -160,13 +160,29 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed }: EditorPr
         break
       }
     }
-    const end = form.time_type === 'FIXED' && form.end_at ? Date.parse(form.end_at) : undefined
+    let end = form.time_type === 'FIXED' && form.end_at ? Date.parse(form.end_at) : undefined
+    if (form.time_type === 'WEEKLY') {
+      const { slots, error } = weeklySchedule(form)
+      if (error) problems.start_at = error
+      else {
+        end = Date.parse(slots[slots.length - 1].end_at)
+        if (
+          end <= now ||
+          ((source?.time_type !== 'WEEKLY' || form.start_at !== source.start_at) &&
+            Date.parse(slots[0].start_at) <= now)
+        )
+          problems.start_at = '请选择未来的首次活动时间'
+      }
+    }
     if (form.time_type === 'FIXED') {
       if (!form.start_at || end === undefined || !(Date.parse(form.start_at) < end))
         problems.start_at = '请填写起止时间，结束须晚于开始'
       else if (end <= now) problems.end_at = '活动结束时间须晚于当前时间'
     }
-    if (form.time_type !== 'FIXED' && length(form.time_note) < (form.time_type === 'FLEXIBLE' ? 10 : 1))
+    if (
+      !['FIXED', 'WEEKLY'].includes(form.time_type) &&
+      length(form.time_note) < (form.time_type === 'FLEXIBLE' ? 10 : 1)
+    )
       problems.time_note = '请填写时间说明，协商活动至少 10 字'
     if (form.location_type === 'OFFLINE' && length(form.location) < 2)
       problems.location = '请填写公共活动地点（至少 2 字）'
@@ -177,7 +193,8 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed }: EditorPr
       form.capacity > 100 ||
       form.external_count < 0 ||
       (source
-        ? form.capacity < source.confirmed_count - source.external_count + form.external_count + source.reserved_count
+        ? form.capacity <
+          source.confirmed_count - source.external_count + form.external_count + source.reserved_count
         : form.capacity <= 1 + form.external_count)
     )
       problems.capacity = '请核对总人数、已有队友与可招募名额'
@@ -213,7 +230,7 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed }: EditorPr
     if (!source) {
       if (
         seed?.time_note &&
-        form.time_type !== 'FIXED' &&
+        !['FIXED', 'WEEKLY'].includes(form.time_type) &&
         form.time_note.trim() === seed.time_note.trim() &&
         !window.confirm('时间说明仍与来源相同。确认它适用于这次新活动？')
       )
@@ -234,13 +251,15 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed }: EditorPr
     ...payload,
     location: payload.location.trim() || '线上',
     start_at: form.time_type === 'FLEXIBLE' ? null : form.start_at,
-    end_at: form.time_type === 'FIXED' ? form.end_at : null,
-    time_note: form.time_type === 'FIXED' ? '' : form.time_note.trim(),
+    end_at: ['FIXED', 'WEEKLY'].includes(form.time_type) ? form.end_at : null,
+    time_note: ['FIXED', 'WEEKLY'].includes(form.time_type) ? '' : form.time_note.trim(),
+    weekday: form.time_type === 'WEEKLY' ? form.weekday : 0,
+    repeat_until: form.time_type === 'WEEKLY' ? form.repeat_until : '',
     fee_note: form.fee_type === 'FREE' ? '' : form.fee_note.trim(),
   }
   const diffs = source
     ? [
-        ['活动时间', timeLabel(source), timeLabel(normalized)],
+        ['活动时间', timeLabel({ ...source, sessions: undefined }), timeLabel(normalized)],
         ['活动地点', source.location, normalized.location],
         ['招募截止', dateLabel(source.deadline), dateLabel(normalized.deadline)],
         ['队伍总人数', String(source.capacity), String(normalized.capacity)],

@@ -1,3 +1,4 @@
+import { Conflicts } from '../calendar/Conflicts'
 import { applicationReason } from '../../shared/errorMessages'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -92,6 +93,9 @@ export function MyApplications({ reload }: { reload: () => void }) {
                 </div>
                 {item.message && <p className="article">{item.message}</p>}
                 {item.status === 'ACCEPTED' && !item.current_member && <small>已离队</small>}
+                {item.status === 'ACCEPTED' && item.current_member && (
+                  <Conflicts team={item.recruitment_id} />
+                )}
               </>
             )}
             {item.reason && <p>{applicationReason(item.status, item.reason)}</p>}

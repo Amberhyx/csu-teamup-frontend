@@ -4,6 +4,7 @@ export type ShareData = {
   title: string
   path: string
   public?: Pick<RecruitInput, 'time_type' | 'start_at' | 'end_at' | 'time_note' | 'category'> & {
+    sessions?: { start_at: string; end_at: string }[]
     place: string
     deadline: string
     role?: string

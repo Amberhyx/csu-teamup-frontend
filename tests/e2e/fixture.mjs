@@ -72,10 +72,10 @@ export const test = base.extend({
         else expect(r.ok(), path + ' ' + r.status() + ' ' + (await r.text())).toBeTruthy()
         return r.status() === 204 ? null : await r.json()
       }
-      async function page(user, mobile = false) {
+      async function page(user, mobile = false, timezoneId = 'Asia/Shanghai') {
         const context = await browser.newContext({
           baseURL,
-          timezoneId: 'Asia/Shanghai',
+          timezoneId,
           locale: 'zh-CN',
           ...(mobile
             ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }

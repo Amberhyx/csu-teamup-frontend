@@ -117,6 +117,7 @@ export function MyHome({ me, error, reload }: { me?: Me; error?: Error; reload: 
                 to="/me/verification"
               />
               <MenuRow icon="edit" label="个人资料" hint="昵称、兴趣与技能" to="/me/profile" />
+              <MenuRow icon="calendar" label="我的日程" hint="按场次确认、请假和导出" to="/me/calendar" />
               <MenuRow icon="users" label="组队名片" hint="主动开启后，队长可邀请你" to="/me/card" />
               <MenuRow icon="flag" label="组队邀请" hint="收到和发出的邀请" to="/me/invitations" />
               <MenuRow icon="star" label="我的收藏" hint="关注队伍与开放名额" to="/me/favorites" />

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Conflicts } from '../calendar/Conflicts'
 import { Link, useSearchParams } from 'react-router'
 import { query, student } from '../../shared/api'
 import { useAction, useResource, useCommand } from '../../shared/hooks'
@@ -41,9 +42,9 @@ export default function Invitations({ reload }: { reload: () => void }) {
   const action = useAction()
   const command = useCommand()
   const [blocking, setBlocking] = useState('')
-  function decide(id: string, operation: string) {
+  function decide(id: string, operation: string, confirm = false) {
     void action.run(async () => {
-      await command('/invitations/' + id + '/' + operation)
+      await command('/invitations/' + id + '/' + operation, { confirm_conflict: confirm })
       list.reload()
       reload()
     })
@@ -116,13 +117,17 @@ export default function Invitations({ reload }: { reload: () => void }) {
               <div className="inline wrap">
                 {canAct && !sent && (
                   <>
-                    <button
-                      className="button primary"
-                      disabled={action.busy || paused}
-                      onClick={() => decide(item.id, 'accept')}
-                    >
-                      接受并加入
-                    </button>
+                    <Conflicts team={team.id}>
+                      {(ready, confirm) => (
+                        <button
+                          className="button primary"
+                          disabled={action.busy || paused || !ready}
+                          onClick={() => decide(item.id, 'accept', confirm)}
+                        >
+                          接受并加入
+                        </button>
+                      )}
+                    </Conflicts>
                     <button
                       className="button"
                       disabled={action.busy}

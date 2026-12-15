@@ -10,7 +10,12 @@ export const categoryNames: Record<string, string> = {
   OTHER: '其他',
 }
 export const categoryIcons: Record<string, string> = {
-  COMPETITION: 'trophy', SPORT: 'ball', INTEREST: 'star', GAME: 'game', STUDY: 'book', OTHER: 'grid',
+  COMPETITION: 'trophy',
+  SPORT: 'ball',
+  INTEREST: 'star',
+  GAME: 'game',
+  STUDY: 'book',
+  OTHER: 'grid',
 }
 
 export const extraLabels: Record<string, Record<string, string>> = {
@@ -113,6 +118,8 @@ export type RecruitInput = {
   description: string
   requirements: string
   time_type: string
+  weekday?: number
+  repeat_until?: string
   time_note: string
   start_at: string | null
   end_at: string | null
@@ -131,6 +138,7 @@ export type RecruitInput = {
   contacts: Contact[]
 }
 export type Recruitment = Omit<RecruitInput, 'contacts'> & {
+  sessions?: Slot[]
   favorited: boolean
   id: string
   version: number
@@ -161,11 +169,23 @@ export type Recruitment = Omit<RecruitInput, 'contacts'> & {
     reason?: string
   }
 }
-export type RecruitTemplate = Draft & { name:string }
+export type RecruitTemplate = Draft & { name: string }
 export type Draft = { id: string; version: number; updated_at: string; payload: Partial<RecruitInput> }
-export type TeamSummary = Pick<Recruitment,
-  'id' | 'title' | 'status' | 'version' | 'confirmed_count' | 'remaining_count' | 'capacity' |
-  'location_type' | 'school_name' | 'deadline' | 'join_mode' | 'reserved_count'>
+export type TeamSummary = Pick<
+  Recruitment,
+  | 'id'
+  | 'title'
+  | 'status'
+  | 'version'
+  | 'confirmed_count'
+  | 'remaining_count'
+  | 'capacity'
+  | 'location_type'
+  | 'school_name'
+  | 'deadline'
+  | 'join_mode'
+  | 'reserved_count'
+>
 
 export type Application = {
   wait_request?: string
@@ -272,7 +292,37 @@ export function dateLabel(value?: string | null, full = false) {
   if (!value || value.startsWith('0001-') || Number.isNaN(Date.parse(value))) return ''
   return (full ? fullDateTime : dateTime).format(new Date(value))
 }
-export function timeLabel(team: Pick<RecruitInput, 'start_at' | 'end_at' | 'time_type' | 'time_note'>) {
+export type Slot = { start_at: string; end_at: string }
+export function slotLabel(slot: Slot, full = false) {
+  return (
+    dateLabel(slot.start_at, full) +
+    '–' +
+    (calendarDay.format(new Date(slot.start_at)) === calendarDay.format(new Date(slot.end_at))
+      ? clockLabel(slot.end_at)
+      : dateLabel(slot.end_at, true))
+  )
+}
+export function timeLabel(
+  team: Pick<RecruitInput, 'start_at' | 'end_at' | 'time_type' | 'time_note' | 'weekday' | 'repeat_until'> & {
+    sessions?: Slot[]
+  },
+) {
+  if (team.time_type === 'WEEKLY') {
+    if (team.sessions)
+      return team.sessions[0] ? '每周 · 最近一场 ' + slotLabel(team.sessions[0]) : '每周 · 暂无后续场次'
+    const day = team.weekday ? '每周' + ' 一二三四五六日'[team.weekday] : '每周重复'
+    return team.start_at && team.end_at
+      ? day +
+          ' ' +
+          clockLabel(team.start_at) +
+          '–' +
+          clockLabel(team.end_at) +
+          ' · ' +
+          dateLabel(team.start_at, true).split(' ')[0] +
+          ' 起，至 ' +
+          team.repeat_until
+      : day
+  }
   if (team.time_type === 'FIXED') {
     const start = dateLabel(team.start_at)
     const end = dateLabel(team.end_at)

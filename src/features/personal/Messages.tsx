@@ -40,6 +40,10 @@ const noticeNames: Record<string, string> = {
   DIRECT_JOIN: '有新成员加入',
   JOINED: '已成功加入队伍',
   ACTIVITY_RESCHEDULED: '活动时间已变更',
+  ACTIVITY_START:'活动即将开始，请查看日程',
+  OCCURRENCE_CHANGED:'场次已改期，请重新确认并更新日历',
+  OCCURRENCE_CANCELLED:'队长取消了活动场次',
+  SCHEDULE_CONFLICT:'入队成功，日程存在时间冲突',
   VERIFICATION_APPROVED: '校园身份已审核通过',
   VERIFICATION_REJECTED: '校园认证未通过',
   VERIFICATION_REVOKED: '校园认证已撤销',
@@ -66,6 +70,8 @@ const noticeNames: Record<string, string> = {
   SCHOOL_SUGGESTION_RESOLVED: '学校补录已有处理结果',
 }
 function noticeTarget(item: Notification, resumes?: Resume[]): { path: string; caption: string } {
+  if(['ACTIVITY_START','OCCURRENCE_CANCELLED','OCCURRENCE_CHANGED'].includes(item.type))return {path:query('/me/calendar',{focus:item.reference_id}),caption:'查看场次'}
+  if(item.type==='SCHEDULE_CONFLICT')return {path:query('/me/applications',{focus:item.reference_id}),caption:'查看冲突'}
   if (item.type.startsWith('INVITATION_')) return {
     path: query('/me/invitations', {focus: item.reference_id, sent: ['INVITATION_ACCEPTED','INVITATION_DECLINED','INVITATION_FULL'].includes(item.type)?1:undefined}),
     caption: '查看邀请',

@@ -4,7 +4,8 @@ import { ApiError, event, query, student } from '../../shared/api'
 import { SharePanel } from './SharePanel'
 import { ContinueAfterVerification, UnavailableTeam } from './Resume'
 import { useAction, useCommand, useResource, useSession } from '../../shared/hooks'
-import { statusNames, type Application, type Me, type Recruitment } from '../../shared/model'
+import { slotLabel, statusNames, type Application, type Me, type Recruitment } from '../../shared/model'
+import { Conflicts } from '../calendar/Conflicts'
 import { loginPath } from '../../shared/navigation'
 import { Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
@@ -122,6 +123,20 @@ function TeamView({
           {active ? (
             <>
               <TeamFacts team={team} confirmed={team.confirmed_count} showIcons />
+              {team.time_type === 'WEEKLY' && (
+                <details>
+                  <summary>查看后续 {team.sessions?.length || 0} 场 · 北京时间</summary>
+                  {team.sessions?.map((slot) => (
+                    <p key={slot.start_at}>{slotLabel(slot, true)}</p>
+                  ))}
+                </details>
+              )}
+              {member && (
+                <Link className="button" to={'/me/calendar?team_id=' + team.id}>
+                  <Icon name="calendar" size={17} />
+                  队伍日程
+                </Link>
+              )}
               {team.reserved_count > 0 && (
                 <p className="muted">
                   {team.reserved_count} 席待候补确认，剩余可加入 {team.remaining_count} 席。
@@ -252,7 +267,7 @@ function TeamView({
                 )}
               </div>
               <div className="recruitment-action-tools">
-                <FavoriteButton key={team.id+team.favorited} team={team} changed={changed}/>
+                <FavoriteButton key={team.id + team.favorited} team={team} changed={changed} />
                 <button className="link-button" disabled={action.busy} onClick={() => setDialog('share')}>
                   <Icon name="share" size={17} />
                   分享
@@ -284,7 +299,12 @@ function TeamView({
                 if (!cap.can_join && !message) throw new Error('请填写 1 至 300 字申请留言，不能只有空格。')
                 const response = await command<Application>(
                   teamPath + (cap.can_join ? '/join' : '/applications'),
-                  { version: team.version, message, intended_role },
+                  {
+                    version: team.version,
+                    message,
+                    intended_role,
+                    confirm_conflict: fields.has('confirm_conflict'),
+                  },
                 )
                 setDialog(undefined)
                 changed()
@@ -314,9 +334,13 @@ function TeamView({
               />
             </Field>
             <Failure error={action.error} />
-            <button className="button primary" disabled={action.busy}>
-              确认{cap.can_join ? '加入' : '申请'}
-            </button>
+            <Conflicts team={team.id}>
+              {(ready) => (
+                <button className="button primary" disabled={action.busy || !ready}>
+                  确认{cap.can_join ? '加入' : '申请'}
+                </button>
+              )}
+            </Conflicts>
           </form>
         </Modal>
       )}

@@ -6,6 +6,8 @@ export const blank: RecruitInput = {
   description: '',
   requirements: '',
   time_type: 'FIXED',
+  weekday: 0,
+  repeat_until: '',
   start_at: null,
   end_at: null,
   deadline: undefined,
@@ -23,7 +25,12 @@ export const blank: RecruitInput = {
   extra: {},
   contacts: [{ type: 'WECHAT', value: '' }],
 }
-export const timeTypes = { FIXED: '指定时间', RECURRING: '周期活动', FLEXIBLE: '时间协商' }
+export const timeTypes = {
+  FIXED: '指定时间',
+  WEEKLY: '每周重复',
+  RECURRING: '周期活动',
+  FLEXIBLE: '时间协商',
+}
 export const locations = { OFFLINE: '线下', ONLINE: '线上' }
 export const joinModes = { APPLICATION: '申请审核', DIRECT: '直接加入' }
 export const length = (value: string) => [...value.trim()].length
@@ -40,13 +47,32 @@ const inputDateTime = new Intl.DateTimeFormat('en-GB', {
   hourCycle: 'h23',
 })
 export const toApiDate = (value: string) => (value ? new Date(value + '+08:00').toISOString() : null)
+export const weekdayOf = (date: string) => new Date(date + 'T00:00:00Z').getUTCDay() || 7
+export function weeklySchedule(form: RecruitInput) {
+  const day = toInputDate(form.start_at).slice(0, 10)
+  const finish = toInputDate(form.end_at)
+  const until = form.repeat_until || ''
+  const slots: { start_at: string; end_at: string }[] = []
+  if (!day || !form.start_at) return { slots, error: '请填写首次日期和开始时刻' }
+  if (weekdayOf(day) !== form.weekday) return { slots, error: '首次日期与所选星期不一致' }
+  if (!form.end_at || !finish.startsWith(day) || Date.parse(form.end_at) <= Date.parse(form.start_at))
+    return { slots, error: '结束时刻须在当天且晚于开始时刻' }
+  if (!until || until < day) return { slots, error: '请选择重复截止日期，不能早于首次日期' }
+  const week = 7 * 86400000
+  const count = Math.floor((Date.parse(until) - Date.parse(day)) / week) + 1
+  if (!Number.isFinite(count) || count > 26) return { slots, error: '每周一次，最多可安排 26 场' }
+  for (let i = 0; i < count; i++)
+    slots.push({
+      start_at: new Date(Date.parse(form.start_at) + week * i).toISOString(),
+      end_at: new Date(Date.parse(form.end_at) + week * i).toISOString(),
+    })
+  return { slots, error: '' }
+}
 export function toInputDate(value?: string | null) {
   if (!value || value.startsWith('0001-')) return ''
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
-  const parts = Object.fromEntries(
-    inputDateTime.formatToParts(date).map((part) => [part.type, part.value]),
-  )
+  const parts = Object.fromEntries(inputDateTime.formatToParts(date).map((part) => [part.type, part.value]))
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`
 }
 export const list = (value: string) =>

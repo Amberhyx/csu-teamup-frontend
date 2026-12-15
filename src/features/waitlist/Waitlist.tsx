@@ -1,3 +1,4 @@
+import { Conflicts } from '../calendar/Conflicts'
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { query, student } from '../../shared/api'
@@ -93,12 +94,13 @@ export default function Waitlist({ reload }: { reload: () => void }) {
   function clear() {
     setParams(id ? {} : { tab: 'waitlist' }, { replace: true })
   }
-  const decide = () =>
+  const decide = (confirm = false) =>
     void act.run(async () => {
       if (!selected) return
       const { entry: w, operation } = selected
       const result = await command<Entry>('/waitlist/' + w.id + '/' + operation, {
         action_id: w.action_id,
+        confirm_conflict: confirm,
         version: w.version,
       })
       setMessage(
@@ -239,7 +241,7 @@ export default function Waitlist({ reload }: { reload: () => void }) {
               )}
               <Failure error={act.error} />
               {['withdraw', 'offer'].includes(selected.operation) && (
-                <button className="button primary" disabled={act.busy} onClick={decide}>
+                <button className="button primary" disabled={act.busy} onClick={() => decide()}>
                   {selected.operation === 'offer' ? '确认发出' : '确认退出'}
                 </button>
               )}
@@ -259,7 +261,7 @@ function Arrangement({
 }: {
   entry: Entry
   accept: boolean
-  submit: () => void
+  submit: (confirm: boolean) => void
   busy: boolean
 }) {
   const info = useResource<Recruitment>('/recruitments/' + entry.team?.id, student, 10000)
@@ -279,9 +281,21 @@ function Arrangement({
           </p>
           {r.capabilities.wait_id !== entry.id ? (
             <p className="banner">候补状态已变化，请关闭后刷新。</p>
+          ) : accept ? (
+            <Conflicts team={r.id}>
+              {(ready, confirm) => (
+                <button
+                  className="button primary"
+                  disabled={busy || !!info.error || !ready}
+                  onClick={() => submit(confirm)}
+                >
+                  确认并入队
+                </button>
+              )}
+            </Conflicts>
           ) : (
-            <button className="button primary" disabled={busy || !!info.error} onClick={submit}>
-              {accept ? '确认并入队' : '愿意继续候补'}
+            <button className="button primary" disabled={busy || !!info.error} onClick={() => submit(false)}>
+              愿意继续候补
             </button>
           )}
         </>
