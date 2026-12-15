@@ -7,6 +7,7 @@ import { Header, Section } from '../../shared/ui/Layout'
 import { Modal } from '../../shared/ui/Modal'
 import { ChallengeFields } from './AuthFields'
 import { PasswordDialog } from './PasswordDialog'
+import { NotificationSettings } from './NotificationSettings'
 import { blankProof, type Channel, validProof } from './validation'
 
 export function Settings({
@@ -94,6 +95,7 @@ export function Settings({
             {phone ? '更换手机号' : '绑定手机号'}
           </button>
         </Section>
+        <NotificationSettings email={email} />
         <Section title="账号操作">
           <div className="inline wrap">
             <button

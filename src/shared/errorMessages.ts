@@ -21,6 +21,7 @@ const messages: Record<string, string> = {
   invalid_username: '用户名需为 3–20 位，以字母开头，只能包含字母、数字和下划线。',
   invalid_password: '密码长度须为 8–72 字节，中文和特殊符号可能占用多个字节。',
   current_password_invalid: '当前密码不正确，请核对后重试。',
+  invalid_quiet_hours: '请设置不同的免打扰开始和结束时间。',
   password_change_required: '首次登录需要修改临时密码，请设置新密码后重新登录。',
   email_already_registered: '该邮箱已注册，请直接使用邮箱登录。',
   username_unavailable: '该用户名已被使用，请更换用户名后再注册。',

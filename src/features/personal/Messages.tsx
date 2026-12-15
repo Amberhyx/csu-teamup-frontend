@@ -20,6 +20,8 @@ const noticeNames: Record<string, string> = {
   APPLICATION_INVALIDATED: '你的申请已失效',
   APPLICATION_WITHDRAWN: '加入申请已撤回',
   DIRECT_JOIN: '有新成员加入',
+  JOINED: '已成功加入队伍',
+  ACTIVITY_RESCHEDULED: '活动时间已变更',
   VERIFICATION_APPROVED: '校园身份已审核通过',
   VERIFICATION_REJECTED: '校园认证未通过',
   VERIFICATION_REVOKED: '校园认证已撤销',
