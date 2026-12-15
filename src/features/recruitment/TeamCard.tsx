@@ -1,8 +1,16 @@
 import { Link } from 'react-router'
-import { categoryIcons, extraFacts, statusNames, timeLabel, type Recruitment, visibilityNames } from '../../shared/model'
+import {
+  categoryIcons,
+  extraFacts,
+  statusNames,
+  timeLabel,
+  type Recruitment,
+  visibilityNames,
+} from '../../shared/model'
 import { useCategoryName } from '../../shared/categories'
 import { Icon } from '../../shared/ui/Icon'
 import { Avatar } from '../../shared/ui/Media'
+import { FavoriteButton } from '../following/FavoriteButton'
 
 export function TeamCard({ team }: { team: Recruitment }) {
   const name = useCategoryName(team.category)
@@ -11,34 +19,56 @@ export function TeamCard({ team }: { team: Recruitment }) {
   const needs = (priority.length ? priority : extra.slice(0, 1)).map(({ value }) => value).join(' · ')
   const open = team.status === 'OPEN'
   return (
-    <Link className="panel team-card" to={'/recruitments/' + team.id}>
+    <article className="panel team-card">
       <div className="spread team-top">
         <div className="inline">
-          <span className="team-category"><Icon name={categoryIcons[team.category]} size={16} />{name}</span>
+          <span className="team-category">
+            <Icon name={categoryIcons[team.category]} size={16} />
+            {name}
+          </span>
           {team.visibility && <span>{visibilityNames[team.visibility]}</span>}
         </div>
-        <strong className={open ? 'vacancies' : ''}>
-          {open ? '缺 ' + team.remaining_count + ' 人' : statusNames[team.status] || team.status}
-        </strong>
+        <div className="inline">
+          <strong className={open ? 'vacancies' : ''}>
+            {open ? '缺 ' + team.remaining_count + ' 人' : statusNames[team.status] || team.status}
+          </strong>
+          {(team.activity_status === 'ACTIVE' || team.favorited) && (
+            <FavoriteButton key={team.id + team.favorited} team={team} compact />
+          )}
+        </div>
       </div>
-      <h2>{team.title}</h2>
+      <h2>
+        <Link to={'/recruitments/' + team.id}>{team.title}</Link>
+      </h2>
       {needs && <p className="team-needs">{needs}</p>}
       {team.time_type && (
         <>
-          <div className="team-meta"><Icon name="calendar" size={16} /><span>{timeLabel(team)}</span></div>
-          <div className="team-meta"><Icon name="pin" size={16} /><span>
-            {team.location_type === 'ONLINE' ? '线上' : team.location || '线下'}
-          </span></div>
+          <div className="team-meta">
+            <Icon name="calendar" size={16} />
+            <span>{timeLabel(team)}</span>
+          </div>
+          <div className="team-meta">
+            <Icon name="pin" size={16} />
+            <span>{team.location_type === 'ONLINE' ? '线上' : team.location || '线下'}</span>
+          </div>
         </>
       )}
       <div className="spread team-foot">
         <div className="inline">
           <Avatar person={team.owner} context={team.id} />
           <span>{team.owner.nickname}</span>
-          {team.owner.verified && <span className="verified-mark" role="img" aria-label="已认证"><Icon name="shield" size={15} /></span>}
+          {team.owner.verified && (
+            <span className="verified-mark" role="img" aria-label="已认证">
+              <Icon name="shield" size={15} />
+            </span>
+          )}
         </div>
-        <span>{team.confirmed_count}/{team.capacity} 人{team.reserved_count > 0 && ' · ' + team.reserved_count + ' 席待确认'}{team.join_mode && (team.join_mode === 'DIRECT' ? ' · 直接加入' : ' · 申请审核')}</span>
+        <span>
+          {team.confirmed_count}/{team.capacity} 人
+          {team.reserved_count > 0 && ' · ' + team.reserved_count + ' 席待确认'}
+          {team.join_mode && (team.join_mode === 'DIRECT' ? ' · 直接加入' : ' · 申请审核')}
+        </span>
       </div>
-    </Link>
+    </article>
   )
 }

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { loginPath } from '../../shared/navigation'
 import { event, query } from '../../shared/api'
 import { useEntries, useResource, useSession } from '../../shared/hooks'
 import { categoryIcons, categoryOrder, type Category, type Entry, type Me } from '../../shared/model'
@@ -16,6 +17,7 @@ import { locateCity } from './location'
 
 const filters = ['time', 'location_type', 'join_mode', 'include_full']
 const FindCards = lazy(() => import('../cards/FindCards'))
+const Subscribe = lazy(() => import('../following/Subscribe'))
 const quickFilters = [
   ['time', 'today', '今天'],
   ['time', 'week', '未来一周'],
@@ -38,11 +40,13 @@ export default function Discover({
   savedSearch: string
 }) {
   const [current, setSearch] = useSearchParams()
+  const navigate=useNavigate()
   const params = active ? current : new URLSearchParams(savedSearch)
   const [panel, setPanel] = useState<'location' | 'filter'>()
   const [locatedCity, setLocatedCity] = useState<Entry | null>()
   const identity = me?.verification.verified ? me.verification.identity : undefined
   const requestedScope = params.get('scope')
+  const requestedSchool = params.get('school_id')
   const campusId = identity ? params.get('campus_id') || undefined : undefined
   const selectedCityId = params.get('city_id') || undefined
   const category = params.get('category') || ''
@@ -80,6 +84,8 @@ export default function Discover({
     ...Object.fromEntries(filters.map((key) => [key, params.get(key) || undefined])),
   })
   const feedPath = category ? feedScope + '&category=' + encodeURIComponent(category) : feedScope
+  const scopeUnavailable = (requestedScope==='school'&&(!identity||!!requestedSchool&&requestedSchool!==identity.school_id||!!campusId&&!campusInfo))||
+    (requestedScope==='city'&&!cityId)
   useEffect(() => {
     if (active) event('discovery_view')
   }, [active])
@@ -182,21 +188,27 @@ export default function Discover({
             <Icon name="filter" size={17} />筛选{activeFilters.length > 0 && ' (' + activeFilters.length + ')'}
           </button>
         </div>
-        {!identity && requestedScope === 'school' && (
-          <p className="banner">
-            完成校园认证后即可查看本校招募。
-          </p>
-        )}
-        <DiscoverFeed
+        {scopeUnavailable ? <div className="banner stack">
+          <p>{signedIn&&(!me||campus.loading)?'正在核对校园范围…':'当前地区条件不可用，请核对校园认证或重新选择地区。'}</p>
+          <button className="link-button" onClick={()=>setPanel('location')}>重新选择地区</button>
+        </div> : <DiscoverFeed
           key={feedPath + ':' + signedIn + ':' + (identity?.school_id || '')}
           path={feedPath}
+          onSubscribe={()=>{
+            if(signedIn){update({subscribe:'1'});return}
+            const next=new URLSearchParams(params)
+            next.set('subscribe','1')
+            navigate(loginPath('/?'+next))
+          }}
           active={active}
           scope={scope}
           filtered={filtered}
           keyword={keyword}
           showAll={showAll}
           clear={() => update({ q: '', category: '', ...Object.fromEntries(filters.map((key) => [key, ''])) })}
-        />
+        />}
+        {active&&signedIn&&me&&!scopeUnavailable&&params.get('subscribe')==='1'&&
+          <Suspense fallback={null}><Subscribe path={feedPath} me={me} onClose={()=>update({subscribe:''})}/></Suspense>}
       </main>}
       {active && panel === 'location' && (
         <Modal title="选择浏览地区" onClose={() => setPanel(undefined)}>

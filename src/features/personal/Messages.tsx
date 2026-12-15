@@ -13,6 +13,10 @@ import { When } from '../../shared/ui/When'
 import { ChatConversations } from '../chat/ChatConversations'
 
 const noticeNames: Record<string, string> = {
+  FAVORITE_DEADLINE: '收藏的招募即将截止',
+  FAVORITE_LOW: '收藏的队伍只剩一席',
+  FAVORITE_OPEN: '收藏的队伍重新开放了',
+  SUBSCRIPTION_MATCH: '发现符合订阅的新招募',
   WAITLIST_OFFER: '候补名额待确认',
   WAITLIST_CHOOSE: '有空位可以挑选候补',
   WAITLIST_ASK: '队长询问你是否愿意转候补',

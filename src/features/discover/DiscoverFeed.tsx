@@ -8,6 +8,7 @@ import { CampusScene } from './CampusScene'
 import { readFeed, type Feed, type Results } from './feed'
 
 type FeedProps = {
+  onSubscribe: () => void
   path: string
   active: boolean
   scope: string
@@ -17,7 +18,7 @@ type FeedProps = {
   showAll: () => void
 }
 
-export function DiscoverFeed({ path, active, scope, keyword, filtered, clear, showAll }: FeedProps) {
+export function DiscoverFeed({ path, active, scope, keyword, filtered, clear, showAll, onSubscribe }: FeedProps) {
   const [data, setData] = useState<Results>()
   const [error, setError] = useState<Error>()
   const [busy, setBusy] = useState(false)
@@ -63,6 +64,9 @@ export function DiscoverFeed({ path, active, scope, keyword, filtered, clear, sh
   }, [active, load])
 
   const scoped = scope !== 'all'
+  const subscribe=active&&<button type="button" className="link-button accent" onClick={onSubscribe}>
+    <Icon name="bell" size={16}/>订阅此类招募
+  </button>
   const emptyTitle = keyword ? '没有找到“' + keyword + '”相关的招募'
     : filtered ? '暂时没有符合条件的招募'
     : scoped ? (scope === 'school' ? '本校' : '该城市') + '暂时没有招募'
@@ -72,6 +76,7 @@ export function DiscoverFeed({ path, active, scope, keyword, filtered, clear, sh
     <div className="discover-feed">
       <div className="feed-heading spread">
         <h2>{scoped ? scope === 'school' ? '本校招募' : '同城招募' : '最新招募'}</h2>
+        {!!data?.items.length&&subscribe}
         <button className="link-button refresh-feed" type="button" disabled={busy} onClick={() => void load()}>
           <Icon name="refresh" size={15} />{busy ? '更新中' : '刷新'}
         </button>
@@ -82,6 +87,7 @@ export function DiscoverFeed({ path, active, scope, keyword, filtered, clear, sh
         <div className="feed-empty" role="status">
           <CampusScene />
           <h2>{emptyTitle}</h2>
+          {subscribe}
           <p>{filtered ? '换个关键词，或试试更宽松的条件。'
             : scoped ? '扩大浏览范围，看看其他地方的队伍。' : '从一次约球、一次自习，或一场比赛开始。'}</p>
           {filtered ? (

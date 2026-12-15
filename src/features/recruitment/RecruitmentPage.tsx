@@ -19,6 +19,7 @@ import { ContactsPanel, type ContactPhase } from './ContactsPanel'
 import { Manage } from './Manage'
 import { TeamFacts } from './TeamFacts'
 import { WaitButton } from '../waitlist/WaitButton'
+import { FavoriteButton } from '../following/FavoriteButton'
 
 export default function RecruitmentPage({
   reloadMe,
@@ -251,6 +252,7 @@ function TeamView({
                 )}
               </div>
               <div className="recruitment-action-tools">
+                <FavoriteButton key={team.id+team.favorited} team={team} changed={changed}/>
                 <button className="link-button" disabled={action.busy} onClick={() => setDialog('share')}>
                   <Icon name="share" size={17} />
                   分享

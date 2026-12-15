@@ -31,6 +31,8 @@ const MyCard = lazy(() => import('../features/cards/MyCard'))
 const CardDetail = lazy(() => import('../features/cards/CardDetail'))
 const Invitations = lazy(() => import('../features/cards/Invitations'))
 const Waitlist = lazy(() => import('../features/waitlist/Waitlist'))
+const Favorites = lazy(() => import('../features/following/Favorites'))
+const Subscriptions = lazy(() => import('../features/following/Subscriptions'))
 const Publish = lazy(() => import('../features/publish/Publish'))
 const RecruitmentPage = lazy(() => import('../features/recruitment/RecruitmentPage'))
 const AccountAppeal = lazy(() => import('../features/account/Appeals').then(m => ({ default: m.AccountAppeal })))
@@ -194,6 +196,8 @@ export function StudentApp() {
                             />
                             <Route path="/me" element={<MyHome me={me.data} error={me.error} reload={reload}/>}/>
                             <Route path="/me/card" element={<RequireStudent><MyCard me={me.data}/></RequireStudent>}/>
+                            <Route path="/me/favorites" element={<RequireStudent><Favorites/></RequireStudent>}/>
+                            <Route path="/me/subscriptions" element={<RequireStudent><Subscriptions me={me.data}/></RequireStudent>}/>
                             <Route path="/me/invitations" element={<RequireStudent><Invitations reload={reload}/></RequireStudent>}/>
                             <Route path="/team-cards/:id" element={<RequireStudent><CardDetail/></RequireStudent>}/>
                             <Route path="/recruitments/:id/waitlist" element={<RequireStudent><Waitlist reload={reload}/></RequireStudent>}/>

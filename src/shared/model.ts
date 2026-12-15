@@ -131,6 +131,7 @@ export type RecruitInput = {
   contacts: Contact[]
 }
 export type Recruitment = Omit<RecruitInput, 'contacts'> & {
+  favorited: boolean
   id: string
   version: number
   status: string
