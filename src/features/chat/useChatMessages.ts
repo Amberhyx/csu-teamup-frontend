@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ApiError } from '../../shared/api'
 import { type ChatConversation } from '../../shared/model'
-import { asError, compareID, subscribeChat, type CachedMessage } from './cache'
+import { asError, compareID, isLocal, subscribeChat, type CachedMessage } from './cache'
 import { fetchConversation, markConversationRead } from './conversations'
-import { loadOlderMessages, mergeMessages, primeMessages, syncMessages } from './messages'
-import { enqueueMessage, flushOutbox, retryMessage, stopOutbox } from './outbox'
+import { cachedMessages, loadOlderMessages, mergeMessages, primeMessages, syncMessages } from './messages'
+import { enqueueMessage, flushOutbox, retryMessage } from './outbox'
 
 export function useChatMessages(id: string | undefined, meId: string | undefined) {
   const [conversation, setConversation] = useState<ChatConversation>()
@@ -46,7 +47,7 @@ export function useChatMessages(id: string | undefined, meId: string | undefined
   }, [id, meId])
 
   const load = useCallback(async () => {
-    if (!id) return
+    if (!id || !meId) return
     try {
       const cached = await primeMessages(id)
       setMessages(cached.messages)
@@ -55,26 +56,55 @@ export function useChatMessages(id: string | undefined, meId: string | undefined
       setConversation(value)
       readCursor.current = value.my_last_read_message_id
       if (value.can_send) await flushOutbox(id)
-      else await stopOutbox(id)
       await sync()
-      setError(undefined)
     } catch (failure) {
       setError(asError(failure))
+      if (!(failure instanceof ApiError) || failure.status >= 500) return 'retry' as const
     } finally {
       setLoadedFor(id)
     }
-  }, [id, sync])
+  }, [id, meId, sync])
 
   useEffect(() => {
-    // State is updated after the awaited cache read, not synchronously during this effect.
+    // The browser can report online before its first request is routable.
+    // Retry the permission check only. A denied conversation never gets flushed.
+    let timer: number | undefined
+    let generation = 0
+    const cancel = () => {
+      generation++
+      window.clearTimeout(timer)
+    }
+    const reconnect = () => {
+      cancel()
+      const current = generation
+      const delays = [300, 1000, 2500]
+      const check = async (attempt: number) => {
+        if ((await load()) !== 'retry' || current !== generation || attempt >= delays.length) return
+        timer = window.setTimeout(() => void check(attempt + 1), delays[attempt])
+      }
+      void check(0)
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load()
+    window.addEventListener('online', reconnect)
+    window.addEventListener('offline', cancel)
+    return () => {
+      cancel()
+      window.removeEventListener('online', reconnect)
+      window.removeEventListener('offline', cancel)
+    }
   }, [load])
 
   useEffect(() => {
     if (!id) return
     const off = subscribeChat((event) => {
       if (event.type === 'message.created' && event.conversation_id === id) {
+        // The outbox has already committed local rows. Re-merging an older event
+        // could overwrite a later permission change or a delivery receipt.
+        if (isLocal(event.message.id)) {
+          void cachedMessages(id).then(setMessages).catch((failure) => setError(asError(failure)))
+          return
+        }
         void mergeMessages(id, [event.message]).then((next) => {
           setMessages(next)
           const previous = readCursor.current
@@ -155,7 +185,8 @@ export function useChatMessages(id: string | undefined, meId: string | undefined
     async (clientId: string) => {
       if (!id) return
       try {
-        await retryMessage(id, clientId)
+        const current = await fetchConversation(id)
+        if (current.can_send) await retryMessage(id, clientId)
       } catch (failure) {
         setError(asError(failure))
       }
@@ -171,7 +202,9 @@ export function useChatMessages(id: string | undefined, meId: string | undefined
     loading,
     olderLoading,
     error,
-    reload: load,
+    async reload() {
+      await load()
+    },
     older,
     send,
     retry,

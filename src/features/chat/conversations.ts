@@ -9,10 +9,16 @@ import {
   synced,
   type CachedConversation,
 } from './cache'
+import { stopOutbox } from './outbox'
 
 export async function fetchConversations(): Promise<ChatConversation[]> {
   const rows = await student.getJson<ChatConversation[]>('/me/conversations?limit=50')
   await cacheConversations(rows)
+  const restricted = rows.filter((row) => !row.can_send).map((row) => row.id)
+  if (restricted.length) {
+    const queued = await db.outbox.where('conversationId').anyOf(restricted).uniqueKeys()
+    for (const id of queued) await stopOutbox(String(id))
+  }
   // When the whole list fits on one page, drop conversations the server no
   // longer returns (for example after the other account is deleted).
   if (rows.length < 50) {
@@ -33,6 +39,7 @@ export async function fetchConversations(): Promise<ChatConversation[]> {
 export async function fetchConversation(id: string): Promise<ChatConversation> {
   const conversation = await student.getJson<ChatConversation>('/conversations/' + id)
   await cacheConversation(conversation)
+  if (!conversation.can_send) await stopOutbox(id)
   emit({ type: 'conversation.updated', conversation })
   return conversation
 }

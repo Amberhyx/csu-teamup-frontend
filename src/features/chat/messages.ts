@@ -63,7 +63,7 @@ export async function mergeMessages(conversationId: string, incoming: ChatMessag
   const ordered = sortMessages([...merged.values()])
   await db.transaction('rw', db.messages, async () => {
     if (stale.length) await db.messages.bulkDelete(stale)
-    await db.messages.bulkPut(ordered)
+    await db.messages.bulkPut(incoming)
   })
   remember(conversationId, { messages: ordered, hasMore: memory.get(conversationId)?.hasMore ?? false })
   return ordered
@@ -93,7 +93,9 @@ export async function syncMessages(conversationId: string) {
     olderRemaining = page.has_more
     synced.add(conversationId)
   }
-  const messages = items.length ? await mergeMessages(conversationId, items) : current.messages
+  const messages = items.length
+    ? await mergeMessages(conversationId, items)
+    : (memory.get(conversationId) ?? current).messages
   const next = { messages, hasMore: olderRemaining }
   remember(conversationId, next)
   return next

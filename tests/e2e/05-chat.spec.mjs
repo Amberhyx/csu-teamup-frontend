@@ -130,6 +130,20 @@ test('05 陌生人限制按招募生效，撤回后复核，互相拉黑保留�
   ).toHaveLength(1)
 })
 
+async function queuedCount(page, id) {
+  return page.evaluate((conversationId) => new Promise((resolve, reject) => {
+    const request = indexedDB.open('teamup-chat')
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const db = request.result
+      const count = db.transaction('outbox').objectStore('outbox').index('conversationId').count(conversationId)
+      db.close()
+      count.onsuccess = () => resolve(count.result)
+      count.onerror = () => reject(count.error)
+    }
+  }), id)
+}
+
 test('05 断网期间被拉黑，恢复联网与解除后都不补发旧消息', async ({ app }) => {
   const team = await app.publish()
   const chat = await app.api(2, '/recruitments/' + team.id + '/conversations', {})
@@ -137,16 +151,26 @@ test('05 断网期间被拉黑，恢复联网与解除后都不补发旧消息',
   await sender.goto('/messages/' + chat.id)
   const input = sender.getByLabel('消息内容')
   await expect(input).toBeEnabled()
+  await expect(sender.getByText('开始私聊')).toBeVisible()
   await sender.context().setOffline(true)
   await input.fill('这条消息离线时尚未发送')
   await button(sender, '发送').click()
   const retry = button(sender, '发送失败，重试')
   await expect(retry).toBeVisible()
+  expect(await queuedCount(sender, chat.id)).toBe(1)
   await app.api(1, '/me/blocked-users/102', undefined, 'PUT', 204)
+  const sends = []
+  sender.on('request', (req) => {
+    if (req.method() === 'POST' && req.url().endsWith('/conversations/' + chat.id + '/messages')) {
+      sends.push(req.postDataJSON().body)
+    }
+  })
   await sender.context().setOffline(false)
-  if (await retry.isVisible()) await retry.click()
-  await expect(sender.getByText('未发送，已停止重试').first()).toBeVisible()
+  await expect(input).toBeDisabled()
+  await expect(sender.getByText('未发送，已停止重试')).toBeVisible()
   await expect(retry).toHaveCount(0)
+  expect(await queuedCount(sender, chat.id)).toBe(0)
+  expect(await app.rows('SELECT body FROM chat_messages')).toEqual([])
   await app.api(1, '/me/blocked-users/102', undefined, 'DELETE', 204)
   await sender.reload()
   await expect(input).toBeEnabled()
@@ -155,6 +179,44 @@ test('05 断网期间被拉黑，恢复联网与解除后都不补发旧消息',
   await expect
     .poll(() => app.rows('SELECT body FROM chat_messages'))
     .toEqual([{ body: '解除后重新发送的内容' }])
+  expect(sends).toEqual(['解除后重新发送的内容'])
+  expect((await app.api(1, '/conversations/' + chat.id)).unread_count).toBe(1)
+})
+
+test('05 恢复联网后先检查权限，可联系时离线消息仅补发一次', async ({ app }) => {
+  const team = await app.publish()
+  const chat = await app.api(2, '/recruitments/' + team.id + '/conversations', {})
+  const sender = await app.page(2, true)
+  await sender.goto('/messages/' + chat.id)
+  await expect(sender.getByText('开始私聊')).toBeVisible()
+  await sender.context().setOffline(true)
+  await sender.getByLabel('消息内容').fill('网络中断后发出的消息')
+  await button(sender, '发送').click()
+  await expect(button(sender, '发送失败，重试')).toBeVisible()
+  expect(await queuedCount(sender, chat.id)).toBe(1)
+  const requests = []
+  let interrupted = 0
+  await sender.route('**/api/v1/conversations/' + chat.id, (route) => {
+    interrupted++
+    return route.abort('internetdisconnected')
+  }, { times: 1 })
+  sender.on('request', (req) => {
+    if (req.url().endsWith('/conversations/' + chat.id)) requests.push('permission')
+    if (req.method() === 'POST' && req.url().endsWith('/conversations/' + chat.id + '/messages')) {
+      requests.push('send')
+    }
+  })
+  await sender.context().setOffline(false)
+  await expect.poll(() => queuedCount(sender, chat.id)).toBe(0)
+  await expect(button(sender, '发送失败，重试')).toHaveCount(0)
+  await expect(sender.getByText('网络中断后发出的消息', { exact: true })).toHaveCount(1)
+  expect(interrupted).toBe(1)
+  expect(requests[0]).toBe('permission')
+  expect(requests.filter((v) => v === 'permission').length).toBeGreaterThanOrEqual(2)
+  expect(requests.filter((v) => v === 'send')).toHaveLength(1)
+  await sender.reload()
+  await expect(sender.getByText('网络中断后发出的消息', { exact: true })).toHaveCount(1)
+  expect(await app.rows('SELECT body FROM chat_messages')).toEqual([{ body: '网络中断后发出的消息' }])
   expect((await app.api(1, '/conversations/' + chat.id)).unread_count).toBe(1)
 })
 

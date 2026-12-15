@@ -43,7 +43,7 @@ npm run test:e2e:ci
 | --- | --- |
 | [01-accounts](01-accounts.spec.mjs) | 从原队找回、双设备、改密、过期验证码 |
 | [04-mail](04-mail.spec.mjs) | 订阅、合并、撤回、临时故障、换绑、免打扰与私聊未读 |
-| [05-chat](05-chat.spec.mjs) | 静音、选择证据、权限、结案清理、双向拉黑、断网重发与部分失败 |
+| [05-chat](05-chat.spec.mjs) | 静音、选择证据、权限、结案清理、双向拉黑、联网后权限复核、离线发件箱与部分失败 |
 | [02-applications](02-applications.spec.mjs) | 保留与催办、审批竞争、移交后的私聊和申请隔离 |
 | [03-share](03-share.spec.mjs) | 解析实际海报、认证跨设备回访、下架和过期 |
 | [11-templates](11-templates.spec.mjs) | 字段清理、历史与模板、草稿、幂等、分类停用和版本冲突 |
@@ -52,3 +52,5 @@ npm run test:e2e:ci
 | [07-following](07-following.spec.mjs) | 零结果、订阅去重、跨设备、暂停、失效与发送前复核 |
 | [10-calendar](10-calendar.spec.mjs) | 周次、跨时区、冲突、出席、请假、改期和日历文件 |
 | [weekly](weekly.spec.mjs) | 周界、零样本、空位口径、数据隔离、统计写入延迟与整页跳转 |
+
+两条重连用例同时检查网页、IndexedDB 中的待发数、发出的请求和数据库记录。对方在离线期间拉黑时，恢复联网应禁用输入并移除待发项，解除后也不能补发。对方仍可联系时，测试主动中断第一次权限查询，只有后续查询成功后才应发送原消息，刷新页面后仍只有一条记录。

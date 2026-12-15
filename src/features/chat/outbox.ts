@@ -1,7 +1,7 @@
 import { ApiError, newKey, student } from '../../shared/api'
 import { type ChatMessage } from '../../shared/model'
-import { asError, db, emit, memory, remember, sortMessages, type CachedMessage } from './cache'
-import { applyMessageToConversation, mergeMessages, primeMessages } from './messages'
+import { asError, db, emit, memory, remember, type CachedMessage } from './cache'
+import { applyMessageToConversation, cachedMessages, mergeMessages } from './messages'
 
 export async function enqueueMessage(conversationId: string, body: string, senderId: string) {
   const clientId = newKey()
@@ -15,12 +15,13 @@ export async function enqueueMessage(conversationId: string, body: string, sende
     created_at: new Date().toISOString(),
     pending: true,
   }
-  await db.messages.put(optimistic)
-  await db.outbox.add({ conversationId, clientId, senderId, body, createdAt: optimistic.created_at })
-  const current = await primeMessages(conversationId)
+  await db.transaction('rw', db.messages, db.outbox, async () => {
+    await db.messages.put(optimistic)
+    await db.outbox.add({ conversationId, clientId, senderId, body, createdAt: optimistic.created_at })
+  })
   remember(conversationId, {
-    messages: sortMessages([...current.messages, optimistic]),
-    hasMore: current.hasMore,
+    messages: await cachedMessages(conversationId),
+    hasMore: memory.get(conversationId)?.hasMore ?? false,
   })
   emit({ type: 'message.created', conversation_id: conversationId, message: optimistic })
   void applyMessageToConversation(optimistic)
@@ -28,17 +29,15 @@ export async function enqueueMessage(conversationId: string, body: string, sende
   return optimistic
 }
 
-async function updateLocalMessage(message: CachedMessage, patch: Partial<CachedMessage>) {
-  const next = { ...message, ...patch }
-  await db.messages.put(next)
+function publishLocalStatus(message: CachedMessage) {
   const state = memory.get(message.conversation_id)
   if (state) {
     remember(message.conversation_id, {
-      messages: state.messages.map((item) => (item.id === message.id ? next : item)),
+      messages: state.messages.map((item) => (item.id === message.id ? message : item)),
       hasMore: state.hasMore,
     })
   }
-  emit({ type: 'message.created', conversation_id: message.conversation_id, message: next })
+  emit({ type: 'message.created', conversation_id: message.conversation_id, message })
 }
 
 const flushing = new Set<string>()
@@ -47,13 +46,15 @@ export async function stopOutbox(conversationId: string) {
   const pending = await db.transaction('rw', db.outbox, db.messages, async () => {
     const batch = db.outbox.where('conversationId').equals(conversationId)
     const keys = (await batch.toArray()).map((row) => 'local-' + row.clientId)
-    const messages = await db.messages.bulkGet(keys)
+    if (!keys.length) return []
+    const messages = (await db.messages.bulkGet(keys)).flatMap((message) =>
+      message ? [{ ...message, pending: false, failed: true, stopped: true }] : [],
+    )
+    await db.messages.bulkPut(messages)
     await batch.delete()
     return messages
   })
-  for (const message of pending) {
-    if (message) await updateLocalMessage(message, { pending: false, failed: true, stopped: true })
-  }
+  pending.forEach(publishLocalStatus)
 }
 
 export async function stopPeer(peerId: string) {
@@ -107,11 +108,17 @@ export async function flushOutbox(conversationId: string) {
           const status = error instanceof ApiError ? error.status : 0
           if (error instanceof ApiError && (error.code === 'chat_unavailable' || status === 404)) {
             await stopOutbox(conversationId)
-          } else if (status >= 400 && status < 500) {
-            if (item.seq !== undefined) await db.outbox.delete(item.seq)
-            await updateLocalMessage(local, { pending: false, failed: true })
           } else {
-            await updateLocalMessage(local, { pending: true, failed: true })
+            const changed = await db.transaction('rw', db.messages, db.outbox, async () => {
+              const current = await db.messages.get(local.id)
+              if (!current || current.stopped) return
+              const pending = status < 400 || status >= 500
+              if (!pending && item.seq !== undefined) await db.outbox.delete(item.seq)
+              const next = { ...current, pending, failed: true }
+              await db.messages.put(next)
+              return next
+            })
+            if (changed) publishLocalStatus(changed)
           }
           emit({
             type: 'send.failed',
@@ -132,20 +139,23 @@ export async function flushOutbox(conversationId: string) {
 }
 
 export async function retryMessage(conversationId: string, clientId: string) {
-  const local = await db.messages.get('local-' + clientId)
-  if (!local || local.stopped) return
-  await db.outbox
-    .where('conversationId')
-    .equals(conversationId)
-    .filter((item) => item.clientId === clientId)
-    .delete()
-  await db.outbox.add({
-    conversationId,
-    clientId,
-    senderId: local.sender_id,
-    body: local.body,
-    createdAt: local.created_at,
+  const changed = await db.transaction('rw', db.messages, db.outbox, async () => {
+    const local = await db.messages.get('local-' + clientId)
+    if (!local?.failed || local.stopped || local.conversation_id !== conversationId) return
+    if (!(await db.outbox.where('clientId').equals(clientId).count())) {
+      await db.outbox.add({
+        conversationId,
+        clientId,
+        senderId: local.sender_id,
+        body: local.body,
+        createdAt: local.created_at,
+      })
+    }
+    const next = { ...local, pending: true, failed: false }
+    await db.messages.put(next)
+    return next
   })
-  await updateLocalMessage(local, { pending: true, failed: false })
+  if (!changed) return
+  publishLocalStatus(changed)
   await flushOutbox(conversationId)
 }
