@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { event, query } from '../../shared/api'
 import { useEntries, useResource, useSession } from '../../shared/hooks'
@@ -15,6 +15,7 @@ import { DiscoverFeed } from './DiscoverFeed'
 import { locateCity } from './location'
 
 const filters = ['time', 'location_type', 'join_mode', 'include_full']
+const FindCards = lazy(() => import('../cards/FindCards'))
 const quickFilters = [
   ['time', 'today', '今天'],
   ['time', 'week', '未来一周'],
@@ -45,6 +46,7 @@ export default function Discover({
   const campusId = identity ? params.get('campus_id') || undefined : undefined
   const selectedCityId = params.get('city_id') || undefined
   const category = params.get('category') || ''
+  const cards = params.get('view') === 'cards'
   const keyword = params.get('q') || ''
   const signedIn = Boolean(useSession())
   const school = useEntries(identity && (panel === 'location' || requestedScope === 'school') ? '/schools' : null)
@@ -58,7 +60,7 @@ export default function Discover({
   const scope = requestedScope === 'school' && identity ? 'school'
     : requestedScope === 'city' && cityId ? 'city'
       : defaultScope
-  const autoLocate = !requestedScope && !selectedCityId
+  const autoLocate = !cards && !requestedScope && !selectedCityId
   const preferredCity = autoLocate ? locatedCity : null
   const locationLabel = scope === 'school' ? campusInfo?.name || schoolInfo?.name || '本校'
     : scope === 'city' ? cityInfo?.name || '本市' : preferredCity ? preferredCity.name + '优先' : '全部地区'
@@ -115,7 +117,7 @@ export default function Discover({
             </Link>
           </div>
         </header>
-        <div className="discover-query">
+        {!cards && <div className="discover-query">
           <button className="link-button school-picker" onClick={() => setPanel('location')} aria-haspopup="dialog">
             <Icon name="pin" size={17} /><span>{locationLabel}</span><Icon name="down" size={14} />
           </button>
@@ -147,8 +149,10 @@ export default function Discover({
               搜索
             </button>
           </form>
-        </div>
-        <Segments
+        </div>}
+        <Segments className="discover-modes" label="发现方式" value={cards ? 'cards' : ''}
+          options={[[ '', '找队伍' ],[ 'cards', '找队友' ]]} onChange={view=>update({view})} />
+        {!cards && <Segments
           className="categories"
           options={[['', '全部'], ...choices.map((item): [string, React.ReactNode] => [
             item.code, <><Icon name={categoryIcons[item.code]} size={17} />{item.name}</>,
@@ -156,10 +160,12 @@ export default function Discover({
           value={category}
           onChange={(value) => update({ category: value })}
           label="招募分类"
-        />
+        />}
         <Failure error={categories.error} retry={categories.reload} />
       </div>
-      <main className="page tab-page">
+      {cards ? active && <Suspense fallback={<main className="page">正在加载名片…</main>}>
+        <FindCards me={me} params={params} update={update} />
+      </Suspense> : <main className="page tab-page">
         <div className="browse-filters">
           <div className="quick-filters" role="group" aria-label="快捷筛选">
             {quickFilters.map(([key, value, label]) => (
@@ -191,7 +197,7 @@ export default function Discover({
           showAll={showAll}
           clear={() => update({ q: '', category: '', ...Object.fromEntries(filters.map((key) => [key, ''])) })}
         />
-      </main>
+      </main>}
       {active && panel === 'location' && (
         <Modal title="选择浏览地区" onClose={() => setPanel(undefined)}>
           <LocationChoice

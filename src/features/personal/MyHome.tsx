@@ -90,13 +90,14 @@ export function MyHome({ me, error, reload }: { me?: Me; error?: Error; reload: 
                     </Link>
                   ))}
                 </div>
-                {me.pending_applications + me.pending_transfers > 0 && (
+                {me.pending_applications + me.pending_transfers + me.pending_invitations > 0 && (
                   <Link className="banner spread" to="/messages?filter=pending">
                     <span className="inline">
                       <Icon name="user" size={18} />
                       {[
                         me.pending_applications ? me.pending_applications + ' 条加入申请待处理' : '',
                         me.pending_transfers ? me.pending_transfers + ' 条转让待处理' : '',
+                        me.pending_invitations ? me.pending_invitations + ' 条邀请待处理' : '',
                       ]
                         .filter(Boolean)
                         .join(' · ')}
@@ -115,6 +116,8 @@ export function MyHome({ me, error, reload }: { me?: Me; error?: Error; reload: 
                 to="/me/verification"
               />
               <MenuRow icon="edit" label="个人资料" hint="昵称、兴趣与技能" to="/me/profile" />
+              <MenuRow icon="users" label="组队名片" hint="主动开启后，队长可邀请你" to="/me/card" />
+              <MenuRow icon="flag" label="组队邀请" hint="收到和发出的邀请" to="/me/invitations" />
               <MenuRow icon="clipboard" label="招募模板" hint="管理常用招募内容" to="/me/templates" />
               <MenuRow
                 icon="lock"

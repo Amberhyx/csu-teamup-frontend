@@ -13,6 +13,12 @@ import { When } from '../../shared/ui/When'
 import { ChatConversations } from '../chat/ChatConversations'
 
 const noticeNames: Record<string, string> = {
+  INVITATION_PENDING: '收到组队邀请',
+  INVITATION_JOINED: '已接受邀请并入队',
+  INVITATION_ACCEPTED: '受邀同学已加入队伍',
+  INVITATION_DECLINED: '对方已拒绝组队邀请',
+  INVITATION_FULL: '名额已满，邀请已结束',
+  INVITATION_WITHDRAWN: '队长已撤回邀请',
   PASSWORD_RESET: '已通过邮箱重设密码',
   PASSWORD_CHANGED: '账号密码已修改',
   APPLICATION_PENDING: '收到新的加入申请',
@@ -50,6 +56,10 @@ const noticeNames: Record<string, string> = {
   SCHOOL_SUGGESTION_RESOLVED: '学校补录已有处理结果',
 }
 function noticeTarget(item: Notification, resumes?: Resume[]): { path: string; caption: string } {
+  if (item.type.startsWith('INVITATION_')) return {
+    path: query('/me/invitations', {focus: item.reference_id, sent: ['INVITATION_ACCEPTED','INVITATION_DECLINED','INVITATION_FULL'].includes(item.type)?1:undefined}),
+    caption: '查看邀请',
+  }
   if (item.type === 'VERIFICATION_APPROVED' && resumes?.length)
     return {
       path:
@@ -165,6 +175,10 @@ export function Messages({
                   ]}
                   onChange={(value) => setParams({ filter: value }, { replace: true })}
                 />
+                <div className="inline wrap">
+                  <Link className="link-button accent" to="/me/invitations">收到的邀请</Link>
+                  <Link className="link-button" to="/me/invitations?sent=1">发出的邀请</Link>
+                </div>
                 <Failure error={notices.error} retry={notices.reload} />
                 <Failure error={action.error} />
                 {notices.loading && <Skeleton />}
@@ -218,7 +232,7 @@ export function Messages({
                         </div>
                         {item.action_pending && <span className="badge orange">待处理</span>}
                       </div>
-                      {item.recruitment_id && item.recruitment_id !== '0' && (
+                      {!kind.startsWith('INVITATION_') && item.recruitment_id && item.recruitment_id !== '0' && (
                         <NoticeTeam id={item.recruitment_id} />
                       )}
                       <div className="spread notice-body">

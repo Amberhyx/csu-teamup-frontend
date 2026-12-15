@@ -197,6 +197,7 @@ function TeamView({
                     {cap.can_join ? '直接加入' : '申请加入'}
                   </button>
                 )}
+                {cap.invitation_id && <Link className="button primary" to={'/me/invitations?focus=' + cap.invitation_id}>处理已有邀请</Link>}
                 {pending && (
                   <Link className="button recruitment-action-wide" to="/me/applications?filter=PENDING">
                     申请待审核 · 查看或撤回

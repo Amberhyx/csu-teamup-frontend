@@ -27,6 +27,9 @@ const VerificationPage = lazy(() => import('../features/account/VerificationPage
 const ChatRoute = lazy(() => import('../features/chat/ChatPage').then(m => ({ default: m.ChatRoute })))
 const MyTeams = lazy(() => import('../features/personal/MyTeams').then(m => ({ default: m.MyTeams })))
 const Templates = lazy(() => import('../features/publish/Templates'))
+const MyCard = lazy(() => import('../features/cards/MyCard'))
+const CardDetail = lazy(() => import('../features/cards/CardDetail'))
+const Invitations = lazy(() => import('../features/cards/Invitations'))
 const Publish = lazy(() => import('../features/publish/Publish'))
 const RecruitmentPage = lazy(() => import('../features/recruitment/RecruitmentPage'))
 const AccountAppeal = lazy(() => import('../features/account/Appeals').then(m => ({ default: m.AccountAppeal })))
@@ -111,7 +114,7 @@ export function StudentApp() {
         unread.reload()
         chatUnread.reload()
     }
-    const pending = me.data ? me.data.pending_applications + me.data.pending_transfers : undefined
+    const pending = me.data ? me.data.pending_applications + me.data.pending_transfers + me.data.pending_invitations : undefined
     const badge = (unread.data?.count || 0) + (chatUnread.unread?.messages || 0)
 
     return (
@@ -189,6 +192,9 @@ export function StudentApp() {
                                 }
                             />
                             <Route path="/me" element={<MyHome me={me.data} error={me.error} reload={reload}/>}/>
+                            <Route path="/me/card" element={<RequireStudent><MyCard me={me.data}/></RequireStudent>}/>
+                            <Route path="/me/invitations" element={<RequireStudent><Invitations reload={reload}/></RequireStudent>}/>
+                            <Route path="/team-cards/:id" element={<RequireStudent><CardDetail/></RequireStudent>}/>
                             <Route path="/login" element={<Login/>}/>
                             <Route path="/account-appeal" element={<AccountAppeal/>}/>
                             <Route path="/me/help" element={<Help/>}/>

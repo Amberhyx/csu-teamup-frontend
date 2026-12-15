@@ -103,6 +103,7 @@ export type Me = {
   joined_count: number
   pending_applications: number
   pending_transfers: number
+  pending_invitations: number
 }
 export type Contact = { type: string; value?: string; asset_id?: string; note?: string }
 export type RecruitInput = {
@@ -142,6 +143,7 @@ export type Recruitment = Omit<RecruitInput, 'contacts'> & {
   recruit_status: string
   activity_reason?: string
   capabilities: {
+    invitation_id?: string
     can_apply: boolean
     can_join: boolean
     can_view_contacts: boolean

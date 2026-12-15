@@ -4,6 +4,23 @@
   gap: 12px;
   padding: 16px 18px 0;
 }
+.app-shell .discover-modes {
+  grid-column: 1 / -1;
+  width: min(100%, 270px);
+  justify-self: start;
+}
+.app-shell .card-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr));
+  gap: 14px;
+}
+.app-shell .card-preview { overflow-wrap: anywhere; align-content: start; }
+.app-shell .card-list .panel:hover { border-color: var(--blue); }
+.app-shell .card-filters {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+}
 .mobile-brand {
   display: flex;
   align-items: center;
