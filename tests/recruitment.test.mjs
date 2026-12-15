@@ -1,7 +1,46 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFeed } from '../src/features/discover/feed.ts'
+import { blank, toApiDate, toInputDate, weeklySchedule, weekdayOf } from '../src/features/publish/form.ts'
 import { extraFacts, timeLabel } from '../src/shared/model.ts'
+
+const weekly = {
+  ...blank,
+  time_type: 'WEEKLY',
+  start_at: toApiDate('2026-12-27T00:00'),
+  end_at: toApiDate('2026-12-27T02:00'),
+  weekday: 7,
+  repeat_until: '2027-01-10',
+}
+
+test('每周预览按北京日期包含截止日，跨年午夜仍是星期日', () => {
+  const { slots, error } = weeklySchedule(weekly)
+  assert.equal(error, '')
+  assert.equal(weekdayOf('2027-01-03'), 7)
+  assert.equal(weekdayOf('2027-01-04'), 1)
+  assert.deepEqual(
+    slots.map((slot) => toInputDate(slot.start_at)),
+    ['2026-12-27T00:00', '2027-01-03T00:00', '2027-01-10T00:00'],
+  )
+  assert.equal(slots[2].end_at, '2027-01-09T18:00:00.000Z')
+  assert.equal(weeklySchedule({ ...weekly, repeat_until: '2027-01-09' }).slots.length, 2)
+})
+
+test('最多生成 26 个周次，星期不匹配、跨天和倒置的周次不能通过', () => {
+  assert.equal(weeklySchedule({ ...weekly, repeat_until: '2027-06-20' }).slots.length, 26)
+  for (const changes of [
+    { weekday: 1 },
+    { end_at: weekly.start_at },
+    { end_at: toApiDate('2026-12-28T00:00') },
+    { repeat_until: '2026-12-26' },
+    { repeat_until: '2027-06-27' },
+    { start_at: null },
+  ]) {
+    const result = weeklySchedule({ ...weekly, ...changes })
+    assert.ok(result.error)
+    assert.deepEqual(result.slots, [])
+  }
+})
 
 test('招募只展示当前分类的非空字段，按表单顺序排列', () => {
   const extra = { skills: ' Python ', role: '数据分析', goal: ' ', level: '新手' }
@@ -9,9 +48,7 @@ test('招募只展示当前分类的非空字段，按表单顺序排列', () =>
     { key: 'role', label: '角色', value: '数据分析' },
     { key: 'skills', label: '技能', value: 'Python' },
   ])
-  assert.deepEqual(extraFacts({ category: 'SPORT', extra }), [
-    { key: 'level', label: '水平', value: '新手' },
-  ])
+  assert.deepEqual(extraFacts({ category: 'SPORT', extra }), [{ key: 'level', label: '水平', value: '新手' }])
   assert.deepEqual(extraFacts({ category: 'OTHER', extra: null }), [])
   assert.deepEqual(extraFacts({ category: 'UNKNOWN', extra }), [])
 })
@@ -32,10 +69,14 @@ test('跨日或跨年保留两端日期，协商时间沿用说明', () => {
 
 test('加载下一页时沿用游标，更新重复的招募且不重复显示', async () => {
   const first = await readFeed(async () => ({ items: [{ id: '1' }], next_cursor: 'next' }), 1)
-  const second = await readFeed(async (cursor) => {
-    assert.equal(cursor, 'next')
-    return { items: [{ id: '1', remaining_count: 3 }, { id: '2' }] }
-  }, 1, first)
+  const second = await readFeed(
+    async (cursor) => {
+      assert.equal(cursor, 'next')
+      return { items: [{ id: '1', remaining_count: 3 }, { id: '2' }] }
+    },
+    1,
+    first,
+  )
   assert.deepEqual(second.items, [{ id: '1', remaining_count: 3 }, { id: '2' }])
   assert.equal(second.pages, 2)
   assert.deepEqual(first.items, [{ id: '1' }])

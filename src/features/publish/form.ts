@@ -1,4 +1,4 @@
-import { type RecruitInput } from '../../shared/model'
+import type { RecruitInput } from '../../shared/model'
 
 export const blank: RecruitInput = {
   category: '',

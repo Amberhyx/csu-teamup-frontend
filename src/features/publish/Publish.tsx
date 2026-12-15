@@ -12,7 +12,7 @@ import { Empty, Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Header } from '../../shared/ui/Layout'
 import { Editor } from './Editor'
 
-export default function Publish({ me, reloadMe }: { me?: Me; reloadMe: () => void }) {
+export default function Publish({ me, error, reloadMe }: { me?: Me; error?: Error; reloadMe: () => void }) {
   const [params] = useSearchParams()
   const { id } = useParams()
   const draftId = params.get('draft')
@@ -27,12 +27,12 @@ export default function Publish({ me, reloadMe }: { me?: Me; reloadMe: () => voi
   const drafts = useResource<Draft[]>(draftId && !id ? '/me/drafts' : null)
   const source = useResource<Recruitment>(id ? '/recruitments/' + id : null)
   const draft = drafts.data?.find((item) => item.id === draftId)
-  if (drafts.loading || source.loading || historical.loading || personal.loading || examples.loading)
+  if (!me || drafts.loading || source.loading || historical.loading || personal.loading || examples.loading)
     return (
       <>
         <Header title="发布招募" back="/" />
         <main className="page">
-          <Skeleton />
+          {!me && error ? <Failure error={error} retry={reloadMe} /> : <Skeleton />}
         </main>
       </>
     )
@@ -74,6 +74,7 @@ export default function Publish({ me, reloadMe }: { me?: Me; reloadMe: () => voi
       key={id || params.toString() || 'new'}
       draft={draft}
       source={source.data}
+      entry={draft ? 'DRAFT' : reuse ? 'HISTORY' : initial ? 'TEMPLATE' : sample ? 'EXAMPLE' : 'BLANK'}
       me={me}
       reloadMe={reloadMe}
       origin={

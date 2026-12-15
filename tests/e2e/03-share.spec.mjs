@@ -1,4 +1,4 @@
-import { test, expect, button, link, dialog, password } from './fixture.mjs'
+import { test, expect, button, link, dialog, password, checkView } from './fixture.mjs'
 import jsQR from 'jsqr'
 import { PNG } from 'pngjs'
 
@@ -16,6 +16,7 @@ async function poster(page, id, hidden) {
   await button(panel, '生成海报').click()
   const image = panel.getByAltText('麓伴组队邀请海报')
   await expect(image).toBeVisible()
+  await checkView(page, hidden ? '03-limited' : '03-share', image)
   const data = await image.getAttribute('src')
   const png = PNG.sync.read(Buffer.from(data.split(',')[1], 'base64'))
   expect(png.height).toBeGreaterThan(png.width)
@@ -38,8 +39,23 @@ test('03 公开与受限海报可解码，换设备通过认证后自行报名',
     join_mode: 'DIRECT',
   })
   await app.api(3, '/recruitments/' + open.id + '/join', { version: 1 })
-  const hidden = await app.publish({ title: '仅限校内的摄影采风活动' })
   const owner = await app.page(1)
+  const retired = await app.publish({ title: '审核中途撤下的跨校摄影队伍' })
+  await owner.goto('/publish')
+  await button(owner.locator('#field-category'), '运动').click()
+  const title = '仅限校内的摄影采风活动'
+  await owner.locator('#field-title input').fill(title)
+  await owner.locator('#field-description textarea').fill('周末和同学一起到校内散步并拍摄校园风景。')
+  const day = new Date(Date.now() + 6 * 86400000).toISOString().slice(0, 10)
+  await owner.locator('#field-start_at input').fill(day + 'T14:00')
+  await owner.locator('#field-end_at input').fill(day + 'T16:30')
+  await owner.locator('#field-location input').fill('学校运动场')
+  await owner.locator('#field-contacts input').first().fill('campus-team')
+  await button(owner, '预览并发布').click()
+  await button(owner, '确认发布').click()
+  await expect(owner).toHaveURL(/\/recruitments\/\d+$/)
+  const hidden = await app.row('SELECT id,title,visibility FROM recruitments WHERE title=$1', [title])
+  expect(hidden.visibility).toBe('SCHOOL')
   await poster(owner, open.id, false)
   const url = await poster(owner, hidden.id, true)
   const student = await app.page(null, true)
@@ -73,6 +89,13 @@ test('03 公开与受限海报可解码，换设备通过认证后自行报名',
   await expect(student.getByLabel('移除图片 1')).toBeVisible()
   await button(student, '提交审核').click()
   await expect(student.getByText('校园身份审核中')).toBeVisible()
+  await student.goto('/recruitments/' + retired.id)
+  await button(student, '审核中 · 保存并查看进度').click()
+  await expect(student.getByText(/待继续招募 · 2/)).toBeVisible()
+  await app.rows("UPDATE recruitments SET moderation_status='HIDDEN' WHERE id=$1", [retired.id])
+  await app.rows(
+    "UPDATE resume_intents SET created_at=now()-interval '1 day', expires_at=now()+interval '13 days'",
+  )
   const verification = await app.row("select id,user_id from verifications where status='PENDING'")
   await student.close()
   const admin = await app.page('reviewer1')
@@ -90,6 +113,13 @@ test('03 公开与受限海报可解码，换设备通过认证后自行报名',
   await again.locator('[autocomplete=current-password]').fill(password)
   await again.locator('form button.primary').click()
   await button(again, '继续查看招募').click()
+  await expect(again.getByText(/待继续招募 · 2/)).toBeVisible()
+  await expect(again.getByText(retired.title)).toHaveCount(0)
+  await again.locator('a[href="/recruitments/' + retired.id + '"]').click()
+  await expect(again.getByText('暂时无法查看招募')).toBeVisible()
+  await expect(again.getByText(retired.title)).toHaveCount(0)
+  await again.goto('/me/verification?continue=1')
+  await again.locator('a[href="/recruitments/' + hidden.id + '"]').click()
   await expect(again).toHaveURL(url)
   await expect(button(again, '申请加入')).toBeVisible()
   expect(await app.rows('select id from applications where recruitment_id=$1', [hidden.id])).toHaveLength(0)
@@ -100,7 +130,12 @@ test('03 公开与受限海报可解码，换设备通过认证后自行报名',
   expect(await app.rows('select id from applications where user_id=$1', [verification.user_id])).toHaveLength(
     1,
   )
-  expect(await app.rows('select * from resume_intents')).toHaveLength(0)
+  expect(await app.rows('select recruitment_id from resume_intents')).toEqual([
+    { recruitment_id: retired.id },
+  ])
+  await expect
+    .poll(async () => (await app.api('reviewer1', '/stats/weekly')).resumes)
+    .toMatchObject({ sample: 1, success: 1, unavailable: 1 })
 })
 
 test('03 下架链接与不可见招募不泄露字段，账号隔离并自动过期', async ({ app }) => {

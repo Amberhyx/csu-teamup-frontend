@@ -1,7 +1,9 @@
-import { test, expect, button, link, dialog, password } from './fixture.mjs'
+import { test, expect, button, link, dialog, password, checkView } from './fixture.mjs'
 
 async function fillReset(app, page) {
   await button(page, '忘记密码').click()
+  await expect(dialog(page).locator('input[type=email]')).toBeVisible()
+  if (page.viewportSize().width < 500) await checkView(page, '01-reset')
   const form = dialog(page)
   const email = 'student2@example.test'
   await form.locator('input[type=email]').fill(email)
@@ -73,6 +75,7 @@ test('01 找回后回到原招募，退出其他设备和主动改密', async ({
   expect(JSON.stringify(messages)).not.toContain('Changed-2026')
   await login(page, 'Final-key-2026')
   expect(await app.rows('select user_id from identities where user_id=102')).toHaveLength(1)
+  expect((await app.api('reviewer1', '/stats/weekly')).recovery).toMatchObject({ sample: 1, success: 1 })
 })
 test('01 失效验证码不能重置原账号', async ({ app }) => {
   const page = await app.page()

@@ -5,6 +5,7 @@ import { categoryNames } from '../../shared/model'
 import { Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Section } from '../../shared/ui/Layout'
 import { AdminTitle, Table } from './components'
+import {Weekly} from './Weekly'
 
 const metrics: Record<string, string> = {
   pending_verifications: '待审认证',
@@ -58,6 +59,7 @@ export function Overview() {
           ))}
         </div>
       )}
+      <Weekly/>
       <Failure error={stats.error} retry={stats.reload} />
       {stats.data && (
         <>

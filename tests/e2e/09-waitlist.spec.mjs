@@ -1,4 +1,4 @@
-import { test, expect, button, link, dialog } from './fixture.mjs'
+import { test, expect, button, link, dialog, checkView } from './fixture.mjs'
 const decision = (w) => ({ version: w.version, action_id: w.action_id })
 const entries = (app, user) => app.api(user, '/me/waitlist')
 const pending = (app, user) => app.api(user, '/notifications?filter=pending')
@@ -53,6 +53,7 @@ test('09 直接型四人队按顺序补位，超时后普通报名不能插队',
   await first.goto('/messages?filter=pending')
   await button(first, '查看候补').click()
   await expect(first.getByText(/北京时间.*剩余/)).toBeVisible()
+  await checkView(first, '09-waitlist')
   expect(await pending(app, 2)).toHaveLength(1)
   await app.rows("UPDATE wait_entries SET expires_at=now()-interval '1 second' WHERE user_id=102")
   await app.api(6, path + '/join', baseInput, 'POST', 409)

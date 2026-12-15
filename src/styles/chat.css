@@ -46,6 +46,20 @@
   flex: none;
   font-size: 0.85rem;
 }
+.chat-report-dialog[open] {
+  max-height: min(94dvh, calc(100dvh - 28px));
+}
+.chat-report-dialog .form-grid {
+  gap: 10px;
+}
+.chat-report-submit {
+  display: grid;
+  position: sticky;
+  bottom: 0;
+  padding-block: 6px;
+  background: inherit;
+  background-color: var(--surface, Canvas);
+}
 .chat-excerpts {
   overflow: auto;
   max-height: 32dvh;

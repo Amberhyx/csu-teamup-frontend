@@ -1,4 +1,4 @@
-import { test, expect, button, dialog } from './fixture.mjs'
+import { test, expect, button, dialog, checkView } from './fixture.mjs'
 test('05 静音、选取一条证据、双向阻断及结案清理', async ({ app }) => {
   const team = await app.publish()
   const other = await app.publish({ title: '另一场球赛找队友', visibility: 'PUBLIC' })
@@ -34,6 +34,8 @@ test('05 静音、选取一条证据、双向阻断及结案清理', async ({ ap
   await expect(report.getByText(/已选 1/)).toBeVisible()
   await report.locator('[name=description]').fill('请审核我选中的第一条私聊记录。')
   await report.getByLabel('同时拉黑对方').check()
+  await expect(button(report, '提交举报')).toBeInViewport({ ratio: 1 })
+  await checkView(owner, '05-report')
   await button(report, '提交举报').click()
   await button(report, '完成').click()
   await expect(owner.getByLabel('消息内容')).toBeDisabled()
@@ -48,6 +50,7 @@ test('05 静音、选取一条证据、双向阻断及结案清理', async ({ ap
   await dialog(admin).locator('[name=resolution]').fill('已处理这条举报')
   await button(admin, '确认提交').click()
   await expect(admin.getByText(/处理结论.*已处理/)).toBeVisible()
+  expect((await app.api('reviewer1', '/stats/weekly')).reports).toMatchObject({ sample: 1, success: 1 })
   await owner.goto('/messages')
   await button(owner, '查看举报').click()
   await expect(owner.getByText(/处理结果.*已处理/)).toBeVisible()
@@ -73,4 +76,56 @@ test('05 静音、选取一条证据、双向阻断及结案清理', async ({ ap
   await expect(admin.getByText('证据已清理')).toBeVisible()
   expect(await app.rows('select * from chat_evidences')).toHaveLength(0)
   expect(await app.rows("select id from audits where action='report_evidence'")).not.toHaveLength(0)
+})
+
+test('05 陌生人限制按招募生效，撤回后复核，互相拉黑保留入队与取消通知', async ({ app }) => {
+  const team = await app.publish({ capacity: 3 })
+  const path = '/recruitments/' + team.id
+  const second = await app.publish({ title: '次日的队伍' })
+  const old = await app.api(2, path + '/conversations', {})
+  const conv = '/conversations/' + old.id
+  const send = (client_id, code = 201) =>
+    app.api(2, conv + '/messages', { body: '周末能否一起参加', client_id }, 'POST', code)
+  const owner = await app.page(1, true)
+  await owner.goto('/me/settings')
+  const allow = owner.getByLabel('允许陌生人私聊')
+  await expect(allow).toBeChecked()
+  await allow.click()
+  await expect.poll(async () => (await app.api(1, '/me/chat-settings')).allow_strangers).toBe(false)
+  await send('unknown', 403)
+  const member = await app.page(2, true)
+  await member.goto('/messages/' + old.id)
+  await expect(member.getByLabel('消息内容')).toBeDisabled()
+  await expect(member.getByText('暂时无法私聊').first()).toBeVisible()
+  const apply = () => app.api(2, path + '/applications', { version: 1, message: '申请同队踢球' })
+  const a = await apply()
+  await member.reload()
+  await expect(member.getByLabel('消息内容')).toBeEnabled()
+  await send('pending')
+  await app.api(2, '/recruitments/' + second.id + '/conversations', {}, 'POST', 403)
+  await app.api(2, '/applications/' + a.id + '/withdraw', {})
+  await send('withdrawn', 403)
+  await app.api(2, path + '/applications', { version: 1, message: '马上重试' }, 'POST', 429)
+  await app.rows("UPDATE applications SET created_at=now()-interval '2 minutes' WHERE id=$1", [a.id])
+  const next = await apply()
+  await app.api(1, '/applications/' + next.id + '/accept', {})
+  await send('teammate')
+  await app.api(1, '/me/blocked-users/102', {}, 'PUT')
+  await app.api(2, '/me/blocked-users/101', {}, 'PUT')
+  await app.api(1, '/me/blocked-users/102', undefined, 'DELETE')
+  await send('still-blocked', 403)
+  await app.api(1, conv + '/messages', { body: '反向验证', client_id: 'still-blocked-too' }, 'POST', 403)
+  const live = () =>
+    app.rows('SELECT user_id FROM memberships WHERE recruitment_id=$1 AND left_at IS NULL', [team.id])
+  expect(await live()).toHaveLength(2)
+  expect(await app.rows('select id from chat_messages')).toHaveLength(2)
+  await app.api(1, path + '/cancel', { reason: '因雨取消', version: 1 })
+  await app.jobs()
+  await member.goto('/messages')
+  await expect(member.getByText('活动已取消').first()).toBeVisible()
+  expect(
+    (await app.mail()).notices.filter(
+      (n) => n.to === 'student2@example.test' && n.subject.includes('活动已取消'),
+    ),
+  ).toHaveLength(1)
 })

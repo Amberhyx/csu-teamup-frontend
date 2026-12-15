@@ -1,4 +1,4 @@
-import { test, expect, button, link, dialog } from './fixture.mjs'
+import { test, expect, button, link, dialog, checkView } from './fixture.mjs'
 
 const card = {
   action: 'PUBLISH',
@@ -29,6 +29,7 @@ test('06 自愿发布、范围变化、审批队伍受邀直接加入', async ({
   await expect(peer.getByLabel('可见范围')).toHaveValue('SCHOOL')
   await button(peer, '预览名片').click()
   await expect(dialog(peer).getByText(/自填 · 人文学院/)).toBeVisible()
+  await checkView(peer, '06-card')
   await button(peer, '确认开启').click()
   await expect(peer.getByText(/已发布，本校/)).toBeVisible()
   expect(await app.api(1, '/team-cards')).toHaveLength(1)
@@ -52,6 +53,7 @@ test('06 自愿发布、范围变化、审批队伍受邀直接加入', async ({
   await owner.getByLabel('邀请留言').fill('周末一起踢球')
   await button(owner, '预览邀请').click()
   await expect(dialog(owner).getByText(/普通邀请不保留名额/)).toBeVisible()
+  await checkView(owner, '06-invite')
   await button(owner, '确认发出').click()
   await expect(button(owner, '撤回邀请')).toBeVisible()
   expect((await app.api(1, '/recruitments/' + team.id)).remaining_count).toBe(1)
@@ -76,6 +78,7 @@ test('06 自愿发布、范围变化、审批队伍受邀直接加入', async ({
   expect(await app.api(2, '/notifications?filter=pending')).toHaveLength(0)
   expect(await app.rows('select id from memberships where user_id=102 and left_at is null')).toHaveLength(1)
   expect(await app.rows('select id from applications')).toHaveLength(0)
+  expect((await app.api('reviewer1', '/stats/weekly')).invitations).toMatchObject({ sample: 1, success: 1 })
   expect(
     await app.rows(
       "select type from notifications where type in ('INVITATION_JOINED','INVITATION_ACCEPTED')",

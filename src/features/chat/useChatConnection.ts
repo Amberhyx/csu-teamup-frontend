@@ -9,7 +9,13 @@ export function useChatConnection(active: boolean) {
   useEffect(() => {
     if (active) {
       startChatSocket()
-      return stopChatSocket
+      window.addEventListener('pagehide', stopChatSocket)
+      window.addEventListener('pageshow', startChatSocket)
+      return () => {
+        window.removeEventListener('pagehide', stopChatSocket)
+        window.removeEventListener('pageshow', startChatSocket)
+        stopChatSocket()
+      }
     }
     stopChatSocket()
   }, [active])

@@ -1,4 +1,4 @@
-import { test, expect, button, dialog, link, password } from './fixture.mjs'
+import { test, expect, button, dialog, link, password, checkView } from './fixture.mjs'
 
 const name = '校园羽毛球训练'
 const scope = '/?scope=school&category=SPORT&q=' + encodeURIComponent('羽毛球')
@@ -18,7 +18,11 @@ test('07 空结果订阅与去重，跨设备收藏，候补释放后才提醒',
   const phone = await app.page(2, true)
   await phone.goto(scope)
   await expect(phone.getByText(/没有找到.*羽毛球/)).toBeVisible()
+  await checkView(phone, '07-subscribe')
   await add(phone, '本校羽毛球')
+  await expect
+    .poll(async () => (await app.api('reviewer1', '/stats/weekly')).empty)
+    .toMatchObject({ sample: 1, success: 1 })
   await phone.goto('/?category=SPORT')
   await add(phone, '所有运动')
   const existing = await app.api(2, '/me/subscriptions', {
@@ -43,6 +47,7 @@ test('07 空结果订阅与去重，跨设备收藏，候补释放后才提醒',
   await desktop.goto('/me/favorites')
   await expect(desktop.getByRole('heading', { name })).toBeVisible()
   await expect(desktop.getByLabel('重新开放')).toBeChecked()
+  await checkView(desktop, '07-favorites')
   await app.api(3, path + '/join', { version: 1 })
   await app.api(4, path + '/waitlist', { version: 1 })
   await app.api(3, path + '/leave', {})
@@ -68,6 +73,7 @@ test('07 空结果订阅与去重，跨设备收藏，候补释放后才提醒',
   await expect(desktop.getByText('暂无订阅')).toBeVisible()
   await app.publish({ title: '羽毛球再出发' })
   expect(await count(app, 'SUBSCRIPTION_MATCH')).toBe(1)
+  expect((await app.api('reviewer1', '/stats/weekly')).matches).toMatchObject({ sample: 1, success: 1 })
   expect(await app.api(2, '/me/favorites')).toHaveLength(0)
 })
 

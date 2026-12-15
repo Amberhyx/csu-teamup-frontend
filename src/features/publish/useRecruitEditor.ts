@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { type NavigateOptions, useBlocker, useLocation, useNavigate } from 'react-router'
-import { student } from '../../shared/api'
+import { event, student } from '../../shared/api'
 import { useAction, useCommand, useResource } from '../../shared/hooks'
 import {
   dateLabel,
@@ -19,6 +19,7 @@ import { safePath } from '../../shared/navigation'
 import { blank, length, list, weeklySchedule } from './form'
 
 export type EditorProps = {
+  entry?: 'DRAFT' | 'HISTORY' | 'TEMPLATE' | 'EXAMPLE' | 'BLANK'
   seed?: Partial<RecruitInput>
   origin?: string
   initial?: RecruitTemplate
@@ -28,7 +29,13 @@ export type EditorProps = {
   reloadMe: () => void
 }
 
-export function useRecruitEditor({ draft, source, me, reloadMe, seed }: EditorProps) {
+export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: EditorProps) {
+  const [openedAt] = useState(() => performance.now())
+  function finishEditing(publishedId?: string) {
+    if (source || !entry) return
+    const seconds = Math.floor((performance.now() - openedAt) / 1000)
+    event(publishedId ? 'editor_published' : 'editor_cancelled', publishedId || '0', entry, seconds)
+  }
   const navigate = useNavigate()
   const here = useLocation()
   const allowNavigation = useRef(false)
@@ -287,6 +294,7 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed }: EditorPr
       },
       source ? 'PATCH' : 'POST',
     )
+    finishEditing(result.id)
     reloadMe()
     navigateAfterSave('/recruitments/' + result.id, {
       replace: true,
@@ -309,6 +317,7 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed }: EditorPr
     action,
     dirty,
     blocker,
+    finishEditing,
     title,
     back,
     update,

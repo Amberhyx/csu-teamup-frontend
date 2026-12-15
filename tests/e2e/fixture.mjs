@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline'
 import { once } from 'node:events'
+import { join } from 'node:path'
 import pg from 'pg'
 
 export { expect }
@@ -10,6 +11,18 @@ export const password = 'Test-only-2026'
 export const button = (page, name) => page.getByRole('button', { name, exact: true })
 export const link = (page, name) => page.getByRole('link', { name, exact: true })
 export const dialog = (page) => page.getByRole('dialog')
+
+export async function checkView(page, name, target = page) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(overflow, name + ' should fit the viewport').toBeLessThanOrEqual(1)
+  if (!process.env.TEAMUP_E2E_SCREENS) return
+  await page.evaluate(() => document.fonts.ready.then(() => true))
+  await target.screenshot({
+    path: join(process.env.TEAMUP_E2E_SCREENS, name + '.png'),
+    animations: 'disabled',
+    caret: 'hide',
+  })
+}
 
 export const test = base.extend({
   app: async ({ browser, request, baseURL }, use) => {
@@ -22,6 +35,7 @@ export const test = base.extend({
     dbURL.pathname = '/' + name
     const db = new pg.Client({ connectionString: dbURL.href })
     const contexts = []
+    const browserErrors = []
     let server, exited
     try {
       await db.connect()
@@ -92,7 +106,7 @@ export const test = base.extend({
           expect(r.status(), await r.text()).toBe(200)
         }
         const tab = await context.newPage()
-        tab.on('pageerror', (err) => console.error('Browser error', err.message))
+        tab.on('pageerror', (err) => browserErrors.push(err.message))
         return tab
       }
       const rows = async (sql, params) => (await db.query(sql, params)).rows
@@ -134,7 +148,15 @@ export const test = base.extend({
         mail: () => control('mail'),
         jobs: () => control('jobs'),
       })
+      expect(browserErrors, 'uncaught browser exceptions').toEqual([])
     } finally {
+      await Promise.allSettled(
+        contexts.flatMap((context) =>
+          context
+            .pages()
+            .map((page) => page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))),
+        ),
+      )
       await Promise.allSettled(contexts.map((context) => context.close()))
       if (server && server.exitCode === null) {
         server.stdin.end('stop\n')

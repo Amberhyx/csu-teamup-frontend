@@ -40,6 +40,7 @@ export function Editor(props: EditorProps) {
     action,
     dirty,
     blocker,
+    finishEditing,
     title,
     back,
     update,
@@ -96,7 +97,10 @@ export function Editor(props: EditorProps) {
         onBack={() => {
           if (!action.busy) {
             if (preview) setPreview(false)
-            else void navigate(back)
+            else {
+              if (!dirty && !uploads) finishEditing()
+              void navigate(back)
+            }
           }
         }}
         right={
@@ -436,7 +440,15 @@ export function Editor(props: EditorProps) {
             <button type="button" className="button" onClick={blocker.reset}>
               继续编辑
             </button>
-            <button type="button" className="button danger" disabled={action.busy} onClick={blocker.proceed}>
+            <button
+              type="button"
+              className="button danger"
+              disabled={action.busy}
+              onClick={() => {
+                finishEditing()
+                blocker.proceed()
+              }}
+            >
               放弃修改
             </button>
             {!source && (

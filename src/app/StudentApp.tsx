@@ -211,7 +211,7 @@ export function StudentApp() {
                                 path="/publish"
                                 element={
                                     <RequireStudent>
-                                        <Publish me={me.data} reloadMe={reload}/>
+                                        <Publish me={me.data} error={me.error} reloadMe={reload}/>
                                     </RequireStudent>
                                 }
                             />
@@ -223,7 +223,7 @@ export function StudentApp() {
                                 path="/recruitments/:id/edit"
                                 element={
                                     <RequireStudent>
-                                        <Publish me={me.data} reloadMe={reload}/>
+                                        <Publish me={me.data} error={me.error} reloadMe={reload}/>
                                     </RequireStudent>
                                 }
                             />
@@ -282,12 +282,21 @@ export function StudentApp() {
                                 path="/me/settings"
                                 element={
                                     <RequireStudent>
-                                        <Settings
-                                            username={me.data?.account.username}
-                                            email={me.data?.account.email}
-                                            phone={me.data?.account.phone}
-                                            reload={reload}
-                                        />
+                                        {me.data ? (
+                                            <Settings
+                                                username={me.data.account.username}
+                                                email={me.data.account.email}
+                                                phone={me.data.account.phone}
+                                                reload={reload}
+                                            />
+                                        ) : (
+                                            <>
+                                                <Header title="账号与隐私" back="/me"/>
+                                                <main className="page">
+                                                    {me.error ? <Failure error={me.error} retry={me.reload}/> : <Skeleton/>}
+                                                </main>
+                                            </>
+                                        )}
                                     </RequireStudent>
                                 }
                             />

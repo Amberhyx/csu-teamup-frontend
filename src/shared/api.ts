@@ -204,11 +204,11 @@ export function newKey() {
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
 }
 
-export function event(type: string, reference_id = '0', channel?: string) {
+export function event(type: string, reference_id = '0', channel?: string,elapsed_seconds?:number) {
   void student
     .getJson('/events/batch', {
       method: 'POST',
-      body: { events: [{ id: newKey(), type, reference_id, channel }] },
+      body: { events: [{ id: newKey(), type, reference_id, channel,elapsed_seconds }] },
     })
     .catch(() => {})
 }

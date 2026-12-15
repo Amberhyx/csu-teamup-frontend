@@ -50,6 +50,8 @@ export function ChatActions({
   const success = reportID && (!also || blocked)
   return (
     <Modal
+      className={page === 'report' ? 'chat-report-dialog' : undefined}
+      closeDisabled={busy}
       title={page === 'menu' ? '会话设置' : page === 'block' ? '确认拉黑' : '举报私聊消息'}
       onClose={() => {
         if (!busy) close()
@@ -189,9 +191,11 @@ export function ChatActions({
               )}
               {also && !blocked && <small>{warning}</small>}
               <Failure error={report.error} />
-              <button className="button primary" disabled={busy || !selected.length || uploads > 0}>
-                {report.error ? '重试举报' : '提交举报'}
-              </button>
+              <div className="chat-report-submit">
+                <button className="button primary" disabled={busy || !selected.length || uploads > 0}>
+                  {report.error ? '重试举报' : '提交举报'}
+                </button>
+              </div>
             </>
           )}
           {reportID && (

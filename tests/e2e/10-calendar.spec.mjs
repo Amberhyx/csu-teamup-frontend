@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { test, expect, button, link, dialog } from './fixture.mjs'
+import { test, expect, button, link, dialog, checkView } from './fixture.mjs'
 
 const date = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)
 const at = (n, time = '19:00') => new Date(date(n) + 'T' + time + ':00+08:00').toISOString()
@@ -60,6 +60,7 @@ test('10 文字周期补齐三周，在另一时区请假、导出、改期、�
   await member.reload()
   await expect(member.locator('.calendar-row')).toHaveCount(3)
   await expect(member.locator('.calendar-row').first()).toContainText('19:00–20:30')
+  await checkView(member, '10-calendar')
   await button(member, '按日查看').click()
   await member.getByLabel('选择日期').fill(date(17))
   await expect(member.locator('.calendar-row')).toHaveCount(1)
@@ -96,6 +97,7 @@ test('10 文字周期补齐三周，在另一时区请假、导出、改期、�
   await expect(captain.getByText(/平台外 1 人/)).toBeVisible()
   await view(captain, second)
   await expect(captain.getByText('已请假 1 人')).toBeVisible()
+  await checkView(captain, '10-attendance')
   await expect(captain.getByText('陆同学')).toBeVisible()
   for (const slot of [first, second]) for (const hours of [24, 2, 2]) await advance(app, slot.start_at, hours)
   const reminders = () =>
@@ -136,6 +138,7 @@ test('10 申请前可返回，首尾相接与请假不冲突，审批期间新�
   await expect(dialog(m)).toContainText('有 2 场时间冲突')
   await dialog(m).getByText('查看冲突详情').click()
   await expect(dialog(m)).toContainText('本人私密课程')
+  await checkView(m, '10-conflict')
   await button(m, '关闭').click()
   await expect(dialog(m)).toHaveCount(0)
   expect(await app.rows('select id from applications where recruitment_id=$1', [next.id])).toHaveLength(0)
@@ -322,7 +325,28 @@ test('10 订阅、发现、海报与编辑读取实际周次，延长截止不�
   expect(poster.public.sessions).toHaveLength(1)
   expect(new Date(poster.public.sessions[0].start_at).toISOString()).toBe(at(10))
   const owner = await app.page(1)
+  // The team may load before /me on a cold edit-page visit.
+  let release
+  const ready = new Promise((resolve) => {
+    release = resolve
+  })
+  await owner.route(
+    '**/api/v1/me',
+    async (route) => {
+      await ready
+      await route.continue()
+    },
+    { times: 1 },
+  )
+  const loaded = owner.waitForResponse((res) => new URL(res.url()).pathname === '/api/v1' + base)
   await owner.goto(base + '/edit')
+  await loaded
+  try {
+    await expect(button(owner, '预览并更新')).toHaveCount(0)
+    await expect(owner.getByText(/请先完成校园认证/)).toHaveCount(0)
+  } finally {
+    release()
+  }
   await owner.getByLabel(/重复至（含当天）/).fill(date(24))
   await expect(owner.getByText(/每周一次 · 共 3 场/)).toBeVisible()
   await button(owner, '预览并更新').click()

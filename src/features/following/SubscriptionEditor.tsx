@@ -1,5 +1,6 @@
 import { useContext, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { event } from '../../shared/api'
 import { type Sub, type Filters, payload } from './filters'
 import { Categories } from '../../shared/categories'
 import { useAction, useCommand, useEntries, useResource } from '../../shared/hooks'
@@ -34,6 +35,7 @@ export function FilterSummary({
 }
 
 export function SubscriptionEditor({
+  entry,
   initial,
   sub,
   me,
@@ -41,6 +43,7 @@ export function SubscriptionEditor({
   done,
 }: {
   initial: Filters
+  entry?: 'EMPTY' | 'RESULTS'
   sub?: Sub
   me?: Me
   onClose: () => void
@@ -77,6 +80,7 @@ export function SubscriptionEditor({
               { ...payload(f), name, version: sub?.version || 0, paused: !!sub?.paused },
               sub ? 'PATCH' : 'POST',
             )
+            if (entry && !sub && !result.existing) event('subscription_saved', result.id, entry)
             done?.()
             onClose()
             navigate('/me/subscriptions?focus=' + result.id, {

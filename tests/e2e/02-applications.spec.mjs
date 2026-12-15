@@ -1,4 +1,4 @@
-import { test, expect, button, link, dialog } from './fixture.mjs'
+import { test, expect, button, link, dialog, checkView } from './fixture.mjs'
 
 async function apply(page, id, blank = false) {
   await page.goto('/recruitments/' + id)
@@ -26,6 +26,7 @@ test('02 申请保留、单次提醒、私聊与同意', async ({ app }) => {
   await expect(student.getByText(/招募截止/)).toBeVisible()
   await button(student, '提醒队长').click()
   await expect(student.getByText('已提醒')).toBeVisible()
+  await checkView(student, '02-application')
   const owner = await app.page(1)
   await owner.goto('/messages')
   await expect(owner.getByText('申请人提醒你处理加入申请')).toBeVisible()
@@ -80,4 +81,49 @@ test('02 最后一席只通过一人', async ({ app }) => {
     .toContain('名额已满')
   expect(await app.rows("select id from applications where status='PENDING'")).toHaveLength(1)
   expect(await app.rows("select id from notifications where type='APPLICATION_ACCEPTED'")).toHaveLength(1)
+})
+
+test('02 转让后新队长接手申请，旧链接、旧私聊和旧邀请互相隔离', async ({ app }) => {
+  const team = await app.publish({ capacity: 4 })
+  const path = '/recruitments/' + team.id
+  const apply = (id, message) => app.api(id, path + '/applications', { message, version: 1 })
+  const captain = await apply(4, '愿意带队')
+  await app.api(1, '/applications/' + captain.id + '/accept', {})
+  const a = await apply(2, '周四课后可以过来踢球')
+  const application = '/applications/' + a.id
+  await app.api(1, application + '/hold', {})
+  const chat = await app.api(1, application + '/conversation', {})
+  const history = '/conversations/' + chat.id
+  await app.api(1, history + '/messages', { body: '仅原队长知道的安排', client_id: 'before-transfer' })
+  await app.api(
+    3,
+    '/me/card',
+    { action: 'PUBLISH', scope: 'SCHOOL', categories: ['SPORT'], role: '后卫', skills: ['停球'], version: 0 },
+    'PUT',
+  )
+  const invitation = await app.api(1, path + '/invitations', { user_id: '103', role: '后卫', version: 1 })
+  const handoff = await app.api(1, path + '/transfers', { version: 1, user_id: '104' })
+  await app.api(4, '/transfers/' + handoff.id + '/accept', {
+    version: 1,
+    contacts: [{ type: 'WECHAT', value: 'campus-team' }],
+  })
+  await app.api(1, application + '/accept', {}, 'POST', 404)
+  await app.api(1, application + '/conversation', {}, 'POST', 404)
+  await app.api(4, history + '/messages', undefined, 'GET', 404)
+  expect((await app.api(3, '/invitations/' + invitation.id + '/accept', {})).status).toBe('INVALIDATED')
+  expect(await app.api(1, '/notifications?filter=pending')).toHaveLength(0)
+  expect(await app.api(4, '/notifications?filter=pending')).toHaveLength(1)
+  const current = await app.page(4, true)
+  await current.goto('/messages?filter=pending')
+  await button(current, '查看申请').click()
+  await expect(current.getByText(/周四课后/)).toBeVisible()
+  await expect(button(current, '取消保留')).toHaveCount(0)
+  const newChat = await app.api(4, application + '/conversation', {})
+  expect(newChat.id).not.toBe(chat.id)
+  await current.goto('/messages/' + newChat.id)
+  await expect(current.getByLabel('消息内容')).toBeEnabled()
+  await expect(current.locator('body')).not.toContainText('仅原队长知道的安排')
+  await app.api(4, application + '/accept', {})
+  expect(await app.rows('SELECT id FROM memberships WHERE user_id=102 AND left_at IS NULL')).toHaveLength(1)
+  expect(await app.api(4, '/notifications?filter=pending')).toHaveLength(0)
 })

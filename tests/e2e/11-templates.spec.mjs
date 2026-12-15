@@ -1,4 +1,4 @@
-import { test, expect, button, link, dialog } from './fixture.mjs'
+import { test, expect, button, link, dialog, checkView } from './fixture.mjs'
 import { PNG } from 'pngjs'
 
 test('11 历史复用到个人模板、保存草稿和幂等发布', async ({ app }) => {
@@ -18,7 +18,17 @@ test('11 历史复用到个人模板、保存草稿和幂等发布', async ({ ap
   })
   const path = '/recruitments/' + original.id
   await app.api(2, path + '/join', { version: 1 })
+  await app.api(3, path + '/join', { version: 1 })
+  await app.api(4, path + '/waitlist', { version: 1 })
   await app.api(1, path + '/end', { version: 1 })
+  const past = await app.rows('SELECT * FROM occurrences WHERE recruitment_id=$1', [original.id])
+  expect(past).toHaveLength(1)
+  await app.api(2, '/me/subscriptions', { name: '周末篮球', category: 'SPORT', q: '篮球' })
+  const historicalQueue = await app.rows('SELECT id,status FROM wait_entries WHERE recruitment_id=$1', [
+    original.id,
+  ])
+  expect(historicalQueue).toHaveLength(1)
+  expect(historicalQueue[0].status).toBe('INVALIDATED')
   const oldContacts = await app.rows('SELECT id FROM contacts WHERE recruitment_id=$1', [original.id])
   const oldMembers = await app.rows('SELECT id FROM memberships WHERE recruitment_id=$1 ORDER BY id', [
     original.id,
@@ -57,6 +67,7 @@ test('11 历史复用到个人模板、保存草稿和幂等发布', async ({ ap
   await link(again, '继续编辑').click()
   await button(again, '预览并发布').click()
   await expect(again.getByText(/已确认 1 人 · 可招募 3 人/)).toBeVisible()
+  await checkView(again, '11-template')
   expect(await app.rows('SELECT id FROM recruitments')).toHaveLength(1)
   let replayID
   await again.route('**/api/v1/recruitments', async (route) => {
@@ -75,6 +86,17 @@ test('11 历史复用到个人模板、保存草稿和幂等发布', async ({ ap
   expect(Number(rows[0].external_count)).toBe(1)
   expect(rows[1].visibility).toBe('SCHOOL')
   expect(Number(rows[1].member_count)).toBe(1)
+  expect(await app.rows('SELECT id,status FROM wait_entries')).toEqual(historicalQueue)
+  expect(await app.rows('SELECT id FROM occurrences WHERE recruitment_id=$1', [replayID])).toHaveLength(1)
+  expect(await app.rows('SELECT * FROM occurrences WHERE recruitment_id=$1', [original.id])).toEqual(past)
+  expect(
+    await app.rows(
+      "SELECT recruitment_id FROM notifications WHERE user_id=102 AND type='SUBSCRIPTION_MATCH'",
+    ),
+  ).toEqual([{ recruitment_id: replayID }])
+  await expect
+    .poll(async () => (await app.api('reviewer1', '/stats/weekly')).publishing)
+    .toEqual([expect.objectContaining({ category: 'SPORT', channel: 'DRAFT', sample: 1 })])
   expect(await app.api(1, '/me/templates')).toHaveLength(1)
   expect(await app.api(1, '/me/drafts')).toHaveLength(0)
   expect((await app.api(1, '/recruitments/' + replayID + '/contacts'))[0].value).toBe('new-contact')

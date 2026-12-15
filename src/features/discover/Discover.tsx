@@ -40,6 +40,7 @@ export default function Discover({
   savedSearch: string
 }) {
   const [current, setSearch] = useSearchParams()
+  const [entry, setEntry] = useState<'EMPTY'|'RESULTS'>()
   const navigate=useNavigate()
   const params = active ? current : new URLSearchParams(savedSearch)
   const [panel, setPanel] = useState<'location' | 'filter'>()
@@ -194,7 +195,8 @@ export default function Discover({
         </div> : <DiscoverFeed
           key={feedPath + ':' + signedIn + ':' + (identity?.school_id || '')}
           path={feedPath}
-          onSubscribe={()=>{
+          onSubscribe={(from)=>{
+            setEntry(from)
             if(signedIn){update({subscribe:'1'});return}
             const next=new URLSearchParams(params)
             next.set('subscribe','1')
@@ -208,7 +210,7 @@ export default function Discover({
           clear={() => update({ q: '', category: '', ...Object.fromEntries(filters.map((key) => [key, ''])) })}
         />}
         {active&&signedIn&&me&&!scopeUnavailable&&params.get('subscribe')==='1'&&
-          <Suspense fallback={null}><Subscribe path={feedPath} me={me} onClose={()=>update({subscribe:''})}/></Suspense>}
+          <Suspense fallback={null}><Subscribe path={feedPath} entry={entry} me={me} onClose={()=>update({subscribe:''})}/></Suspense>}
       </main>}
       {active && panel === 'location' && (
         <Modal title="选择浏览地区" onClose={() => setPanel(undefined)}>
