@@ -175,6 +175,11 @@ function createApi(namespace: string, storageKey: string) {
       channel?.postMessage('login')
       return next
     },
+    async logoutOthers() {
+      const next = await readSession(await response('/auth/logout-others', { method: 'POST' }))
+      set(next)
+      channel?.postMessage('login')
+    },
   }
 }
 

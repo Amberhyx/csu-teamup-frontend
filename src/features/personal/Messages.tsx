@@ -12,6 +12,8 @@ import { When } from '../../shared/ui/When'
 import { ChatConversations } from '../chat/ChatConversations'
 
 const noticeNames: Record<string, string> = {
+  PASSWORD_RESET: '已通过邮箱重设密码',
+  PASSWORD_CHANGED: '账号密码已修改',
   APPLICATION_PENDING: '收到新的加入申请',
   APPLICATION_ACCEPTED: '你的申请已通过',
   APPLICATION_REJECTED: '你的申请未通过',
@@ -46,6 +48,7 @@ const noticeNames: Record<string, string> = {
 function noticeTarget(item: Notification): { path: string; caption: string } {
   const team =
     item.recruitment_id && item.recruitment_id !== '0' ? '/recruitments/' + item.recruitment_id : ''
+  if (item.type.startsWith('PASSWORD_')) return { path: '/me/help', caption: '查看账号帮助' }
   if (item.type === 'APPLICATION_PENDING' && team)
     return { path: query(team + '/applications', { focus: item.reference_id }), caption: '查看申请' }
   if (item.type === 'APPLICATION_ACCEPTED' && team)

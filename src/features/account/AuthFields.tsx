@@ -105,6 +105,12 @@ export function ChallengeFields({
         />
       </Field>
       {!sendInline && sendButton}
+      {purpose === 'reset' && proof.contact && !validContact(channel, proof.contact) && (
+        <small className="field-error">请填写有效的邮箱地址</small>
+      )}
+      {purpose === 'reset' && proof.challenge_id && (
+        <small role="status">若该邮箱可用于找回，我们已发送验证码。请在 5 分钟内完成验证。</small>
+      )}
       <Failure error={action.error} />
     </div>
   )

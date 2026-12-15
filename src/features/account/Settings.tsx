@@ -6,6 +6,7 @@ import { Failure } from '../../shared/ui/Feedback'
 import { Header, Section } from '../../shared/ui/Layout'
 import { Modal } from '../../shared/ui/Modal'
 import { ChallengeFields } from './AuthFields'
+import { PasswordDialog } from './PasswordDialog'
 import { blankProof, type Channel, validProof } from './validation'
 
 export function Settings({
@@ -20,6 +21,8 @@ export function Settings({
   reload: () => void
 }) {
   const navigate = useNavigate()
+  const [changingPassword, setChangingPassword] = useState(false)
+  const [signedOut, setSignedOut] = useState(false)
   const [flow, setFlow] = useState<'bind-phone' | 'bind-email' | 'change' | 'change-email' | 'deletion'>()
   const [old, setOld] = useState(blankProof)
   const [next, setNext] = useState(blankProof)
@@ -47,7 +50,23 @@ export function Settings({
         <Section title="登录账号">
           <p>{username || '未设置'}</p>
           <small className="muted">用户名用于登录，可在登录页使用用户名或邮箱。</small>
+          <div className="inline wrap">
+            <button className="button" onClick={() => setChangingPassword(true)}>修改密码</button>
+            <button className="button" disabled={action.busy} onClick={() => {
+              if (window.confirm('退出其他设备上的麓伴账号？当前设备会保留登录。')) {
+                void action.run(async () => {
+                  await student.logoutOthers()
+                  setSignedOut(true)
+                })
+              }
+            }}>退出其他设备</button>
+          </div>
+          {signedOut && <small role="status">其他设备已退出，当前设备已保留登录。</small>}
         </Section>
+        {changingPassword && <PasswordDialog changing close={() => setChangingPassword(false)} done={() => {
+          student.set(null)
+          navigate('/login?changed=1', { replace: true })
+        }} />}
         <Section title="登录邮箱">
           <p>{email || '未绑定'}</p>
           <button

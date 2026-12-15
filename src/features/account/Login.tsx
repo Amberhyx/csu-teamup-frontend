@@ -10,6 +10,7 @@ import { Header, Section } from '../../shared/ui/Layout'
 import { Modal } from '../../shared/ui/Modal'
 import { Segments } from '../../shared/ui/Segments'
 import { ChallengeFields, PasswordField } from './AuthFields'
+import { PasswordDialog } from './PasswordDialog'
 import { blankProof, type UsernameStatus, validPassword, validProof, validUsername } from './validation'
 
 export function Login() {
@@ -26,6 +27,8 @@ export function Login() {
   const [proof, setProof] = useState(blankProof)
   const [agreed, setAgreed] = useState(false)
   const [reading, setReading] = useState(false)
+  const [forgot, setForgot] = useState(false)
+  const [resetDone, setResetDone] = useState(params.get('changed') === '1')
   const action = useAction()
   useEffect(() => {
     if (mode !== 'register' || !validUsername(username)) return
@@ -141,6 +144,7 @@ export function Login() {
           >
             {mode === 'login' ? (
               <>
+                {resetDone && <p className="banner" role="status">密码已更新，请使用新密码登录。</p>}
                 <Field label="用户名或邮箱" required>
                   <input
                     autoComplete="username"
@@ -156,6 +160,9 @@ export function Login() {
                   onChange={setPassword}
                   autoComplete="current-password"
                 />
+                <button type="button" className="link-button accent" onClick={() => setForgot(true)}>
+                  忘记密码
+                </button>
               </>
             ) : (
               <>
@@ -203,18 +210,17 @@ export function Login() {
                             : '可使用字母、数字和下划线，登录时不区分大小写。'}
                 </small>
                 <PasswordField
-                  label="密码（8–72 位）"
+                  label="密码（8–72 字节）"
                   value={password}
                   onChange={setPassword}
                   autoComplete="new-password"
-                  minLength={8}
                 />
+                {password && !validPassword(password) && <small className="field-error">请输入 8 至 72 字节，中文通常占 3 字节。</small>}
                 <PasswordField
                   label="确认密码"
                   value={confirmation}
                   onChange={setConfirmation}
                   autoComplete="new-password"
-                  minLength={8}
                 />
                 {confirmation.length > 0 && password !== confirmation && (
                   <small className="field-error">两次输入的密码不一致</small>
@@ -237,6 +243,16 @@ export function Login() {
             </button>
           </form>
         </Section>
+        {forgot && <PasswordDialog
+          initialEmail={account.includes('@') ? account : ''}
+          close={() => setForgot(false)}
+          done={(email) => {
+            setAccount(email)
+            setPassword('')
+            setForgot(false)
+            setResetDone(true)
+          }}
+        />}
         <Link className="link-button" to="/account-appeal">
           账号受限申诉
         </Link>
