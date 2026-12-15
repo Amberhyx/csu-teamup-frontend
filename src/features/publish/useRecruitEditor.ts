@@ -177,7 +177,7 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed }: EditorPr
       form.capacity > 100 ||
       form.external_count < 0 ||
       (source
-        ? form.capacity < source.confirmed_count - source.external_count + form.external_count
+        ? form.capacity < source.confirmed_count - source.external_count + form.external_count + source.reserved_count
         : form.capacity <= 1 + form.external_count)
     )
       problems.capacity = '请核对总人数、已有队友与可招募名额'

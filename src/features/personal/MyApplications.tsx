@@ -5,6 +5,7 @@ import { query } from '../../shared/api'
 import { useAction, useCommand, useResource } from '../../shared/hooks'
 import { startConversation } from '../chat/conversations'
 import { useApplicationFilters } from '../recruitment/useApplicationFilters'
+import { WaitButton } from '../waitlist/WaitButton'
 import { statusNames, type Application } from '../../shared/model'
 import { Empty, Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
@@ -26,7 +27,15 @@ export function MyApplications({ reload }: { reload: () => void }) {
   const command = useCommand()
   return (
     <>
-      <Header title="我的申请" back="/me" />
+      <Header
+        title="我的申请"
+        back="/me"
+        right={
+          <Link to="/me/applications?tab=waitlist" className="link-button accent">
+            候补
+          </Link>
+        }
+      />
       <main className="page stack">
         {focus ? (
           <button className="link-button accent" onClick={() => update({})}>
@@ -96,6 +105,32 @@ export function MyApplications({ reload }: { reload: () => void }) {
                 </Link>
                 {item.status === 'PENDING' && (
                   <>
+                    {item.can_wait && (
+                      <WaitButton
+                        team={item.team}
+                        convert={item.id}
+                        role={item.intended_role}
+                        reload={reload}
+                      />
+                    )}
+                    {item.wait_request === 'ASKED' && item.can_wait && (
+                      <>
+                        <span className="muted">队长询问是否愿意候补</span>
+                        <button
+                          className="button"
+                          disabled={action.busy}
+                          onClick={() =>
+                            void action.run(async () => {
+                              await command('/applications/' + item.id + '/decline-waitlist')
+                              data.reload()
+                              reload()
+                            })
+                          }
+                        >
+                          保留原申请
+                        </button>
+                      </>
+                    )}
                     {item.can_chat && (
                       <button
                         className="button"

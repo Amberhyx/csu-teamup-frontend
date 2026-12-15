@@ -9,7 +9,7 @@ import { Header, Section } from '../../shared/ui/Layout'
 import { Modal } from '../../shared/ui/Modal'
 import { CardPreview, type PublicCard } from './CardPreview'
 
-type Choice = { team: TeamSummary; expires_at: string; application_id?: string }
+type Choice = { team: TeamSummary; expires_at: string; application_id?: string; wait_id?: string }
 export default function CardDetail() {
   const { id } = useParams()
   const here = useLocation()
@@ -20,7 +20,7 @@ export default function CardDetail() {
   const [note, setNote] = useState('')
   const [team, setTeam] = useState('')
   const [modal, setModal] = useState('')
-  const available = options.data?.filter((c) => !c.application_id)
+  const available = options.data?.filter((c) => !c.application_id && !c.wait_id)
   const selected = available?.find((c) => c.team.id === team) || (!team ? available?.[0] : undefined)
   const action = useAction()
   const command = useCommand()
@@ -46,6 +46,17 @@ export default function CardDetail() {
             <Section title="邀请加入队伍" className="stack">
               <Failure error={options.error} retry={options.reload} />
               {options.loading && <Skeleton />}
+              {options.data
+                ?.filter((c) => c.wait_id)
+                .map((c) => (
+                  <Link
+                    key={c.team.id}
+                    className="link-button"
+                    to={'/recruitments/' + c.team.id + '/waitlist'}
+                  >
+                    {c.team.title} · 已在候补，查看队列
+                  </Link>
+                ))}
               {options.data
                 ?.filter((c) => c.application_id)
                 .map((c) => (

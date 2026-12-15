@@ -55,11 +55,20 @@ export function ReviewApplications({ reload }: { reload: () => void }) {
   }
   return (
     <>
-      <Header title="加入申请" back={base} />
+      <Header
+        title="加入申请"
+        back={base}
+        right={
+          <Link className="link-button accent" to={base + '/waitlist'}>
+            管理候补
+          </Link>
+        }
+      />
       <main className="page stack">
         {team.data && (
           <p className="banner">
             {team.data.title} · 剩余 {team.data.remaining_count} 个名额
+            {team.data.reserved_count > 0 && ' · ' + team.data.reserved_count + ' 席待确认'}
           </p>
         )}
         {focus ? (
@@ -153,6 +162,23 @@ export function ReviewApplications({ reload }: { reload: () => void }) {
             {item.reason && <small>{applicationReason(item.status, item.reason)}</small>}
             {item.status === 'PENDING' && team.data?.capabilities.can_decide_applications && (
               <div className="inline wrap">
+                {item.can_wait &&
+                  (!item.wait_request ? (
+                    <button
+                      className="button"
+                      disabled={action.busy}
+                      onClick={() =>
+                        void action.run(async () => {
+                          await command('/applications/' + item.id + '/ask-waitlist')
+                          applications.reload()
+                        })
+                      }
+                    >
+                      询问是否候补
+                    </button>
+                  ) : (
+                    <small>{item.wait_request === 'ASKED' ? '已询问候补' : '申请人选择保留原申请'}</small>
+                  ))}
                 {item.can_chat ? (
                   <button
                     className="button"

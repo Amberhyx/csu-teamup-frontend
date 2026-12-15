@@ -53,6 +53,10 @@ const messages: Record<string, string> = {
   invite_unavailable: '暂时无法邀请这位同学。对方拒绝后，7 天内不能重复发邀。',
   invitation_pending: '已有待处理的邀请，请先在消息中处理。',
   application_pending: '有待处理的申请，请先处理原申请。',
+  reserved_capacity: '不能减少到低于正式成员、平台外人数和候补保留的总数。',
+  already_waiting: '这位同学正在候补，请到候补列表处理。',
+  wait_unavailable: '当前无法加入候补，请刷新确认队伍状态和加入条件。',
+  wait_confirm_application: '待审申请已变化，请先刷新，再确认是否转为候补。',
   application_rejected: '你之前的申请未通过，该招募不再接受你的重复申请。',
   member_removed: '你已被移出该队伍，无法重新加入本次招募。',
   active_recruitments_owned: '你还有未结束的招募。请先在「我发起的」中结束、取消或转让这些招募。',
@@ -147,6 +151,7 @@ const invalidationReasons: Record<string, string> = {
 }
 
 export function applicationReason(status: string, reason: string) {
+  if (status === 'WITHDRAWN' && reason === 'converted_to_waitlist') return '已转候补'
   if (status === 'WITHDRAWN' && reason === 'account_deletion') return '账号进入注销流程，申请已自动撤回。'
   return status === 'INVALIDATED' && Object.hasOwn(invalidationReasons, reason)
     ? invalidationReasons[reason]

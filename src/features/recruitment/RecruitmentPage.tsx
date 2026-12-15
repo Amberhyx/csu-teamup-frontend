@@ -18,6 +18,7 @@ import { startConversation } from '../chat/conversations'
 import { ContactsPanel, type ContactPhase } from './ContactsPanel'
 import { Manage } from './Manage'
 import { TeamFacts } from './TeamFacts'
+import { WaitButton } from '../waitlist/WaitButton'
 
 export default function RecruitmentPage({
   reloadMe,
@@ -118,7 +119,14 @@ function TeamView({
               : statusNames[team.status] || team.status}
           </span>
           {active ? (
-            <TeamFacts team={team} confirmed={team.confirmed_count} showIcons />
+            <>
+              <TeamFacts team={team} confirmed={team.confirmed_count} showIcons />
+              {team.reserved_count > 0 && (
+                <p className="muted">
+                  {team.reserved_count} 席待候补确认，剩余可加入 {team.remaining_count} 席。
+                </p>
+              )}
+            </>
           ) : (
             <>
               <p>{team.activity_reason || '本次活动已结束，历史记录仅保留活动摘要。'}</p>
@@ -197,7 +205,22 @@ function TeamView({
                     {cap.can_join ? '直接加入' : '申请加入'}
                   </button>
                 )}
-                {cap.invitation_id && <Link className="button primary" to={'/me/invitations?focus=' + cap.invitation_id}>处理已有邀请</Link>}
+                {cap.can_manage && active && team.recruit_status !== 'CLOSED' && (
+                  <Link className="button" to={teamPath + '/waitlist'}>
+                    管理候补
+                  </Link>
+                )}
+                {cap.invitation_id && (
+                  <Link className="button primary" to={'/me/invitations?focus=' + cap.invitation_id}>
+                    处理已有邀请
+                  </Link>
+                )}
+                {cap.can_wait && <WaitButton team={team} convert={cap.convert_id} reload={changed} />}
+                {cap.wait_id && (
+                  <Link className="button primary" to={'/me/applications?tab=waitlist&focus=' + cap.wait_id}>
+                    查看我的候补
+                  </Link>
+                )}
                 {pending && (
                   <Link className="button recruitment-action-wide" to="/me/applications?filter=PENDING">
                     申请待审核 · 查看或撤回

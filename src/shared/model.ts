@@ -104,6 +104,7 @@ export type Me = {
   pending_applications: number
   pending_transfers: number
   pending_invitations: number
+  pending_waitlist: number
 }
 export type Contact = { type: string; value?: string; asset_id?: string; note?: string }
 export type RecruitInput = {
@@ -138,12 +139,16 @@ export type Recruitment = Omit<RecruitInput, 'contacts'> & {
   school_name: string
   campus_name: string
   confirmed_count: number
+  reserved_count: number
   remaining_count: number
   activity_status: string
   recruit_status: string
   activity_reason?: string
   capabilities: {
     invitation_id?: string
+    wait_id?: string
+    convert_id?: string
+    can_wait: boolean
     can_apply: boolean
     can_join: boolean
     can_view_contacts: boolean
@@ -159,9 +164,11 @@ export type RecruitTemplate = Draft & { name:string }
 export type Draft = { id: string; version: number; updated_at: string; payload: Partial<RecruitInput> }
 export type TeamSummary = Pick<Recruitment,
   'id' | 'title' | 'status' | 'version' | 'confirmed_count' | 'remaining_count' | 'capacity' |
-  'location_type' | 'school_name' | 'deadline' | 'join_mode'>
+  'location_type' | 'school_name' | 'deadline' | 'join_mode' | 'reserved_count'>
 
 export type Application = {
+  wait_request?: string
+  can_wait: boolean
   intended_role?: string
   team?: TeamSummary
   current_member: boolean

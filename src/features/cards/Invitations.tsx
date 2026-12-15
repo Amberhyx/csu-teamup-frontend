@@ -143,7 +143,11 @@ export default function Invitations({ reload }: { reload: () => void }) {
                 )}
                 {team && (
                   <Link className="link-button accent" to={'/recruitments/' + team.id}>
-                    {item.status === 'ACCEPTED' ? '进入队伍' : '查看招募'}
+                    {item.status === 'ACCEPTED'
+                      ? '进入队伍'
+                      : item.status === 'FULL' && !sent
+                        ? '前往查看候补'
+                        : '查看招募'}
                   </Link>
                 )}
                 {canAct && !sent && (

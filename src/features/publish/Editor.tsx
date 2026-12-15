@@ -314,10 +314,11 @@ export function Editor(props: EditorProps) {
                 {Math.max(
                   0,
                   form.capacity -
-                    (source ? source.confirmed_count - source.external_count : 1) -
+                    (source ? source.confirmed_count - source.external_count + source.reserved_count : 1) -
                     form.external_count,
                 )}{' '}
                 个空位
+                {!!source?.reserved_count && '，另有 ' + source.reserved_count + ' 席已为候补保留'}
               </p>
               {date('deadline', '招募截止（选填）')}
               <small>

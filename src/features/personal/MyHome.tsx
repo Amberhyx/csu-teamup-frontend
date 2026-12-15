@@ -90,7 +90,7 @@ export function MyHome({ me, error, reload }: { me?: Me; error?: Error; reload: 
                     </Link>
                   ))}
                 </div>
-                {me.pending_applications + me.pending_transfers + me.pending_invitations > 0 && (
+                {me.pending_applications + me.pending_transfers + me.pending_invitations + me.pending_waitlist > 0 && (
                   <Link className="banner spread" to="/messages?filter=pending">
                     <span className="inline">
                       <Icon name="user" size={18} />
@@ -98,6 +98,7 @@ export function MyHome({ me, error, reload }: { me?: Me; error?: Error; reload: 
                         me.pending_applications ? me.pending_applications + ' 条加入申请待处理' : '',
                         me.pending_transfers ? me.pending_transfers + ' 条转让待处理' : '',
                         me.pending_invitations ? me.pending_invitations + ' 条邀请待处理' : '',
+                        me.pending_waitlist ? me.pending_waitlist + ' 条候补待处理' : '',
                       ]
                         .filter(Boolean)
                         .join(' · ')}

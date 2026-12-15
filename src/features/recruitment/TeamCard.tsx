@@ -37,7 +37,7 @@ export function TeamCard({ team }: { team: Recruitment }) {
           <span>{team.owner.nickname}</span>
           {team.owner.verified && <span className="verified-mark" role="img" aria-label="已认证"><Icon name="shield" size={15} /></span>}
         </div>
-        <span>{team.confirmed_count}/{team.capacity} 人{team.join_mode && (team.join_mode === 'DIRECT' ? ' · 直接加入' : ' · 申请审核')}</span>
+        <span>{team.confirmed_count}/{team.capacity} 人{team.reserved_count > 0 && ' · ' + team.reserved_count + ' 席待确认'}{team.join_mode && (team.join_mode === 'DIRECT' ? ' · 直接加入' : ' · 申请审核')}</span>
       </div>
     </Link>
   )

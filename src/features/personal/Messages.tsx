@@ -13,6 +13,12 @@ import { When } from '../../shared/ui/When'
 import { ChatConversations } from '../chat/ChatConversations'
 
 const noticeNames: Record<string, string> = {
+  WAITLIST_OFFER: '候补名额待确认',
+  WAITLIST_CHOOSE: '有空位可以挑选候补',
+  WAITLIST_ASK: '队长询问你是否愿意转候补',
+  WAITLIST_RECONFIRM: '招募条件已变化，请重新确认候补意向',
+  WAITLIST_JOINED: '候补已确认，你已加入队伍',
+  WAITLIST_ACCEPTED: '候补同学已加入队伍',
   INVITATION_PENDING: '收到组队邀请',
   INVITATION_JOINED: '已接受邀请并入队',
   INVITATION_ACCEPTED: '受邀同学已加入队伍',
@@ -68,6 +74,11 @@ function noticeTarget(item: Notification, resumes?: Resume[]): { path: string; c
     }
   const team =
     item.recruitment_id && item.recruitment_id !== '0' ? '/recruitments/' + item.recruitment_id : ''
+  if (item.type === 'WAITLIST_ASK')
+    return { path: query('/me/applications', { focus: item.reference_id }), caption: '查看申请' }
+  if (item.type === 'WAITLIST_CHOOSE' && team) return { path: team + '/waitlist', caption: '挑选候补' }
+  if (['WAITLIST_OFFER','WAITLIST_RECONFIRM'].includes(item.type))
+    return { path: query('/me/applications', { tab:'waitlist', action:item.reference_id }), caption: '查看候补' }
   if (item.type.startsWith('PASSWORD_')) return { path: '/me/help', caption: '查看账号帮助' }
   if ((item.type === 'APPLICATION_PENDING' || item.type === 'APPLICATION_NUDGE') && team)
     return { path: query(team + '/applications', { focus: item.reference_id }), caption: '查看申请' }

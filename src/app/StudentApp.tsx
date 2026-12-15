@@ -30,6 +30,7 @@ const Templates = lazy(() => import('../features/publish/Templates'))
 const MyCard = lazy(() => import('../features/cards/MyCard'))
 const CardDetail = lazy(() => import('../features/cards/CardDetail'))
 const Invitations = lazy(() => import('../features/cards/Invitations'))
+const Waitlist = lazy(() => import('../features/waitlist/Waitlist'))
 const Publish = lazy(() => import('../features/publish/Publish'))
 const RecruitmentPage = lazy(() => import('../features/recruitment/RecruitmentPage'))
 const AccountAppeal = lazy(() => import('../features/account/Appeals').then(m => ({ default: m.AccountAppeal })))
@@ -114,7 +115,7 @@ export function StudentApp() {
         unread.reload()
         chatUnread.reload()
     }
-    const pending = me.data ? me.data.pending_applications + me.data.pending_transfers + me.data.pending_invitations : undefined
+    const pending = me.data ? me.data.pending_applications + me.data.pending_transfers + me.data.pending_invitations + me.data.pending_waitlist : undefined
     const badge = (unread.data?.count || 0) + (chatUnread.unread?.messages || 0)
 
     return (
@@ -195,6 +196,7 @@ export function StudentApp() {
                             <Route path="/me/card" element={<RequireStudent><MyCard me={me.data}/></RequireStudent>}/>
                             <Route path="/me/invitations" element={<RequireStudent><Invitations reload={reload}/></RequireStudent>}/>
                             <Route path="/team-cards/:id" element={<RequireStudent><CardDetail/></RequireStudent>}/>
+                            <Route path="/recruitments/:id/waitlist" element={<RequireStudent><Waitlist reload={reload}/></RequireStudent>}/>
                             <Route path="/login" element={<Login/>}/>
                             <Route path="/account-appeal" element={<AccountAppeal/>}/>
                             <Route path="/me/help" element={<Help/>}/>
@@ -303,7 +305,8 @@ export function StudentApp() {
                                 path="/me/applications"
                                 element={
                                     <RequireStudent>
-                                        <MyApplications reload={reload}/>
+                                        {new URLSearchParams(search).get('tab') === 'waitlist'
+                                            ? <Waitlist reload={reload}/> : <MyApplications reload={reload}/>}
                                     </RequireStudent>
                                 }
                             />
