@@ -1,0 +1,55 @@
+import { test, expect, button, link } from './fixture.mjs'
+
+test('04 合并待审邮件、取消订阅及临时失败后重试', async ({ app }) => {
+  const owner = await app.page(1, true)
+  await owner.goto('/me/settings')
+  await button(owner, '管理邮件提醒').click()
+  await expect(owner.getByLabel('校园认证结果')).toBeChecked()
+  await expect(owner.getByLabel('申请处理与入队结果')).toBeChecked()
+  await expect(owner.getByLabel('活动取消或改期')).toBeChecked()
+  await expect(owner.getByLabel(/私聊 30/)).not.toBeChecked()
+  await owner.getByLabel(/收到申请或催办/).check()
+  await button(owner, '保存通知偏好').click()
+  await expect(owner.getByText('通知偏好已保存')).toBeVisible()
+  const quiet = await app.page(3)
+  await quiet.goto('/me/settings')
+  await button(quiet, '管理邮件提醒').click()
+  await quiet.getByLabel('申请处理与入队结果').uncheck()
+  await button(quiet, '保存通知偏好').click()
+  await expect(quiet.getByText('通知偏好已保存')).toBeVisible()
+  const team = await app.publish({ capacity: 3 })
+  const approvals = '/recruitments/' + team.id + '/applications'
+  const ids = []
+  for (const user of [2, 3, 4])
+    ids.push((await app.api(user, approvals, { version: 1, message: '报名试试' })).id)
+  await app.api(4, '/applications/' + ids[2] + '/withdraw', {})
+  await app.rows("update mail_tasks set due_at=now()-interval '1 second'")
+  await app.jobs()
+  const merged = (await app.mail()).notices
+  expect(merged).toHaveLength(1)
+  expect(merged[0].subject).toContain('2 条')
+  expect(merged[0].body).not.toContain(team.title)
+  await app.control('mail-down')
+  for (const id of ids.slice(0, 2)) await app.api(1, '/applications/' + id + '/accept', {})
+  await app.jobs()
+  expect(
+    (await app.row("select status from mail_tasks where user_id=102 and kind='APPLICATION_ACCEPTED'")).status,
+  ).toBe('RETRY')
+  await quiet.goto('/messages')
+  await expect(quiet.getByText('你的申请已通过')).toBeVisible()
+  await app.control('mail-up')
+  await app.rows("update mail_tasks set due_at=now()-interval '1 second' where status='RETRY'")
+  await app.jobs()
+  await app.jobs()
+  const delivered = (await app.mail()).notices
+  expect(delivered).toHaveLength(2)
+  expect(delivered[1].to).toBe('student2@example.test')
+  const student = await app.page()
+  const url = delivered[1].body.match(/https?:\/\/\S+/)[0]
+  await student.goto(url)
+  await student.getByPlaceholder('用户名或邮箱').fill('student2')
+  await student.locator('[autocomplete=current-password]').fill('Test-only-2026')
+  await student.locator('form button.primary').click()
+  await expect(link(student, '前往队伍')).toBeVisible()
+  expect(await app.rows('select id from memberships where user_id=102 and left_at is null')).toHaveLength(1)
+})
