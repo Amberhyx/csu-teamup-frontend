@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
-import { event, query, student } from '../../shared/api'
+import { ApiError, event, query, student } from '../../shared/api'
+import { SharePanel } from './SharePanel'
+import { ContinueAfterVerification, UnavailableTeam } from './Resume'
 import { useAction, useCommand, useResource, useSession } from '../../shared/hooks'
 import { statusNames, type Application, type Me, type Recruitment } from '../../shared/model'
 import { loginPath } from '../../shared/navigation'
@@ -29,7 +31,9 @@ export default function RecruitmentPage({
   const { id } = useParams()
   const [params] = useSearchParams()
   const route = useLocation()
+  const session = useSession()
   const resource = useResource<Recruitment>('/recruitments/' + id, student, 30000)
+  const unavailable = resource.error instanceof ApiError && [403, 404].includes(resource.error.status)
   useEffect(() => {
     if (id) event('recruitment_view', id)
   }, [id])
@@ -38,7 +42,11 @@ export default function RecruitmentPage({
       <Header title="招募详情" back={discovery} />
       <main className="page stack recruitment-page">
         {resource.loading && <Skeleton />}
-        <Failure error={resource.error} retry={resource.reload} />
+        {unavailable && id ? (
+          <UnavailableTeam id={id} me={me} guest={!session} />
+        ) : (
+          <Failure error={resource.error} retry={resource.reload} />
+        )}
         {resource.data && !resource.error && (
           <TeamView
             key={resource.data.id}
@@ -52,7 +60,7 @@ export default function RecruitmentPage({
             success={route.state?.success}
           />
         )}
-        {!resource.loading && !resource.data && (
+        {!unavailable && !resource.loading && !resource.data && (
           <Link className="button" to={discovery}>
             返回发现
           </Link>
@@ -83,36 +91,41 @@ function TeamView({
   const [dialog, setDialog] = useState<'join' | 'leave' | 'share' | 'manage'>()
   const [contactPhase, setContactPhase] = useState<ContactPhase>(startContacts ? 'open' : 'closed')
   const [result, setResult] = useState(success || '')
-  const [shareUrl, setShareUrl] = useState('')
   const action = useAction()
   const command = useCommand()
   const active = team.activity_status === 'ACTIVE'
   const member = cap.reason === 'already_member' || cap.can_manage || cap.can_leave
   const pending = cap.reason === 'PENDING'
-  async function share() {
-    const data = await student.getJson<{ title: string; path: string }>(teamPath + '/share')
-    const url = new URL(data.path, location.origin).href
-    setShareUrl(url)
-    setDialog('share')
-  }
 
   return (
     <>
       {result && (
         <p className="banner" role="status">
           {result}
+          {result === '招募已发布' && active && (
+            <button className="link-button accent" onClick={() => setDialog('share')}>
+              分享招募
+            </button>
+          )}
         </p>
       )}
       <Failure error={action.error} />
       <div className="recruitment-layout stack">
         <Section title={team.title} className="team-summary">
           <span className={'badge ' + (team.status === 'OPEN' ? 'green' : '')}>
-            {team.status === 'OPEN' ? '招募中 · 缺 ' + team.remaining_count + ' 人' : statusNames[team.status] || team.status}
+            {team.status === 'OPEN'
+              ? '招募中 · 缺 ' + team.remaining_count + ' 人'
+              : statusNames[team.status] || team.status}
           </span>
           {active ? (
             <TeamFacts team={team} confirmed={team.confirmed_count} showIcons />
           ) : (
-            <p>{team.activity_reason || '本次活动已结束，历史记录仅保留活动摘要。'}</p>
+            <>
+              <p>{team.activity_reason || '本次活动已结束，历史记录仅保留活动摘要。'}</p>
+              <Link className="button" to={query('/', { category: team.category })}>
+                查看同类招募
+              </Link>
+            </>
           )}
           {active && Boolean(team.asset_ids?.length) && (
             <div className="photo-grid">
@@ -137,7 +150,10 @@ function TeamView({
                 {team.owner.verified && <span className="badge green">已认证</span>}
               </div>
               {!!team.owner.id && active && (
-                <Link className="link-button accent" to={query('/users/' + team.owner.id, { context: team.id })}>
+                <Link
+                  className="link-button accent"
+                  to={query('/users/' + team.owner.id, { context: team.id })}
+                >
                   查看资料
                 </Link>
               )}
@@ -173,13 +189,8 @@ function TeamView({
                     登录后加入
                   </Link>
                 )}
-                {team.status === 'OPEN' && session && cap.reason === 'campus_verification_required' && (
-                  <Link
-                    className="button primary"
-                    to={query('/me/verification', { return_to: here.pathname + here.search })}
-                  >
-                    认证后加入
-                  </Link>
+                {active && session && me && cap.reason === 'campus_verification_required' && (
+                  <ContinueAfterVerification id={team.id} me={me} />
                 )}
                 {(cap.can_apply || cap.can_join) && (
                   <button className="button primary" onClick={() => setDialog('join')}>
@@ -193,9 +204,16 @@ function TeamView({
                 )}
               </div>
               <div className="recruitment-action-grid">
-                {cap.reason === 'REJECTED' && <span className="badge recruitment-action-wide">申请未通过</span>}
+                {cap.reason === 'REJECTED' && (
+                  <span className="badge recruitment-action-wide">申请未通过</span>
+                )}
                 {cap.can_view_contacts && (
-                  <ContactsPanel team={team} changed={changed} phase={contactPhase} setPhase={setContactPhase} />
+                  <ContactsPanel
+                    team={team}
+                    changed={changed}
+                    phase={contactPhase}
+                    setPhase={setContactPhase}
+                  />
                 )}
                 {member && (
                   <Link className="button" to={teamPath + '/members'}>
@@ -209,7 +227,7 @@ function TeamView({
                 )}
               </div>
               <div className="recruitment-action-tools">
-                <button className="link-button" disabled={action.busy} onClick={() => void action.run(share)}>
+                <button className="link-button" disabled={action.busy} onClick={() => setDialog('share')}>
                   <Icon name="share" size={17} />
                   分享
                 </button>
@@ -261,7 +279,13 @@ function TeamView({
               <input name="intended_role" maxLength={30} placeholder="例如后卫、设计、自习搭子" />
             </Field>
             <Field label={cap.can_join ? '加入留言（选填）' : '申请留言（必填）'} required={!cap.can_join}>
-              <textarea name="message" required={!cap.can_join} maxLength={300} rows={4} placeholder="介绍你自己或说明能参与的时间" />
+              <textarea
+                name="message"
+                required={!cap.can_join}
+                maxLength={300}
+                rows={4}
+                placeholder="介绍你自己或说明能参与的时间"
+              />
             </Field>
             <Failure error={action.error} />
             <button className="button primary" disabled={action.busy}>
@@ -284,26 +308,7 @@ function TeamView({
           }}
         />
       )}
-      {dialog === 'share' && (
-        <Modal title="分享招募" onClose={() => setDialog(undefined)}>
-          <Field label="链接">
-            <input readOnly value={shareUrl} onFocus={(e) => e.target.select()} />
-          </Field>
-          <button
-            className="button primary"
-            onClick={() =>
-              void action.run(async () => {
-                await navigator.clipboard.writeText(shareUrl)
-                setDialog(undefined)
-                setResult('链接已复制')
-              })
-            }
-          >
-            复制链接
-          </button>
-          <Failure error={action.error} />
-        </Modal>
-      )}
+      {dialog === 'share' && active && <SharePanel id={team.id} close={() => setDialog(undefined)} />}
       {dialog === 'manage' && <Manage team={team} close={() => setDialog(undefined)} changed={changed} />}
     </>
   )

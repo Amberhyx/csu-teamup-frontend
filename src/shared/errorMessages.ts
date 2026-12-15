@@ -43,6 +43,7 @@ const messages: Record<string, string> = {
   recruitment_ended: '活动已经结束，无法再加入该队伍。',
   recruitment_cancelled: '活动已被取消，请返回发现页查看其他招募。',
   recruitment_hidden: '招募已下架，当前无法加入或查看详情。',
+  resume_limit: '已有 10 条待继续的招募，请先移除不需要的记录。',
   nudge_unavailable: '当前申请暂时无法提醒，请刷新查看最新状态。',
   application_rejected: '你之前的申请未通过，该招募不再接受你的重复申请。',
   member_removed: '你已被移出该队伍，无法重新加入本次招募。',

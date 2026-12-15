@@ -81,6 +81,7 @@ export const test = base.extend({
             ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
             : { viewport: { width: 1366, height: 900 } }),
         })
+        context.setDefaultTimeout(10000)
         contexts.push(context)
         if (user) {
           const admin = typeof user === 'string' && user.startsWith('reviewer')

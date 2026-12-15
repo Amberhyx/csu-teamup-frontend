@@ -1,5 +1,6 @@
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { event, query, student } from '../../shared/api'
+import { type Resume } from '../recruitment/Resume'
 import { useAction, useResource, useSession } from '../../shared/hooks'
 import { type Notification, type Recruitment } from '../../shared/model'
 import { loginPath } from '../../shared/navigation'
@@ -48,7 +49,13 @@ const noticeNames: Record<string, string> = {
   APPEAL_RESOLVED: '申诉已有处理结果',
   SCHOOL_SUGGESTION_RESOLVED: '学校补录已有处理结果',
 }
-function noticeTarget(item: Notification): { path: string; caption: string } {
+function noticeTarget(item: Notification, resumes?: Resume[]): { path: string; caption: string } {
+  if (item.type === 'VERIFICATION_APPROVED' && resumes?.length)
+    return {
+      path:
+        resumes.length === 1 ? '/recruitments/' + resumes[0].recruitment_id : '/me/verification?continue=1',
+      caption: '继续查看招募',
+    }
   const team =
     item.recruitment_id && item.recruitment_id !== '0' ? '/recruitments/' + item.recruitment_id : ''
   if (item.type.startsWith('PASSWORD_')) return { path: '/me/help', caption: '查看账号帮助' }
@@ -66,7 +73,8 @@ function noticeTarget(item: Notification): { path: string; caption: string } {
   if (item.type.startsWith('REPORT_'))
     return { path: '/me/reports/' + item.reference_id, caption: '查看举报' }
   if (item.type.startsWith('APPEAL_')) return { path: '/me/appeals', caption: '查看申诉' }
-  if (item.type.startsWith('APPLICATION_')) return { path: query('/me/applications', { focus: item.reference_id }), caption: '查看申请状态' }
+  if (item.type.startsWith('APPLICATION_'))
+    return { path: query('/me/applications', { focus: item.reference_id }), caption: '查看申请状态' }
   return { path: team || '/me/help', caption: team ? '查看招募' : '查看详情' }
 }
 
@@ -91,6 +99,9 @@ export function Messages({
     session && tab === 'notifications' ? query('/notifications', { filter, offset, limit: 20 }) : null,
     student,
     30000,
+  )
+  const resumes = useResource<Resume[]>(
+    notices.data?.some((n) => n.type === 'VERIFICATION_APPROVED') ? '/me/resumes' : null,
   )
   const navigate = useNavigate()
   const action = useAction()
@@ -175,7 +186,7 @@ export function Messages({
                 )}
                 {notices.data?.map((item) => {
                   const kind = item.type.toUpperCase()
-                  const target = noticeTarget({ ...item, type: kind })
+                  const target = noticeTarget({ ...item, type: kind }, resumes.data)
                   return (
                     <Section key={item.id}>
                       <div className="spread notice-title">

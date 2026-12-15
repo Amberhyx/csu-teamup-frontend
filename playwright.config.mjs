@@ -14,6 +14,7 @@ export default defineConfig({
   reporter: 'list',
   outputDir: process.env.TEAMUP_E2E_OUTPUT || 'test-results',
   use: {
+    actionTimeout: 10000,
     baseURL,
     timezoneId: 'Asia/Shanghai',
     locale: 'zh-CN',

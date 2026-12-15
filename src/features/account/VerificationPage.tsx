@@ -12,6 +12,7 @@ import { Header, Section } from '../../shared/ui/Layout'
 import { SecureImage } from '../../shared/ui/Media'
 import { Modal } from '../../shared/ui/Modal'
 import { SchoolFields } from '../../shared/ui/SchoolFields'
+import { ResumeList } from '../recruitment/Resume'
 import { When } from '../../shared/ui/When'
 
 export function VerificationPage({ reloadMe }: { reloadMe: () => void }) {
@@ -31,6 +32,7 @@ export function VerificationPage({ reloadMe }: { reloadMe: () => void }) {
     <>
       <Header title="校园认证" back={returnTo} />
       <main className="page stack">
+        <ResumeList verified={!!verification.data?.verified} follow={params.get('continue')==='1'} />
         <Failure error={verification.error} retry={verification.reload} />
         <Failure error={action.error} />
         {verification.loading && <Skeleton count={1} />}
