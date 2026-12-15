@@ -129,3 +129,61 @@ test('05 陌生人限制按招募生效，撤回后复核，互相拉黑保留�
     ),
   ).toHaveLength(1)
 })
+
+test('05 断网期间被拉黑，恢复联网与解除后都不补发旧消息', async ({ app }) => {
+  const team = await app.publish()
+  const chat = await app.api(2, '/recruitments/' + team.id + '/conversations', {})
+  const sender = await app.page(2, true)
+  await sender.goto('/messages/' + chat.id)
+  const input = sender.getByLabel('消息内容')
+  await expect(input).toBeEnabled()
+  await sender.context().setOffline(true)
+  await input.fill('这条消息离线时尚未发送')
+  await button(sender, '发送').click()
+  const retry = button(sender, '发送失败，重试')
+  await expect(retry).toBeVisible()
+  await app.api(1, '/me/blocked-users/102', undefined, 'PUT', 204)
+  await sender.context().setOffline(false)
+  if (await retry.isVisible()) await retry.click()
+  await expect(sender.getByText('未发送，已停止重试').first()).toBeVisible()
+  await expect(retry).toHaveCount(0)
+  await app.api(1, '/me/blocked-users/102', undefined, 'DELETE', 204)
+  await sender.reload()
+  await expect(input).toBeEnabled()
+  await input.fill('解除后重新发送的内容')
+  await button(sender, '发送').click()
+  await expect
+    .poll(() => app.rows('SELECT body FROM chat_messages'))
+    .toEqual([{ body: '解除后重新发送的内容' }])
+  expect((await app.api(1, '/conversations/' + chat.id)).unread_count).toBe(1)
+})
+
+test('05 举报提交后拉黑请求断开，只重试拉黑并保留同一份证据', async ({ app }) => {
+  const team = await app.publish()
+  const chat = await app.api(2, '/recruitments/' + team.id + '/conversations', {})
+  await app.api(2, '/conversations/' + chat.id + '/messages', {
+    body: '待核实的私聊内容',
+    client_id: 'one-report',
+  })
+  const owner = await app.page(1, true)
+  await owner.goto('/messages/' + chat.id)
+  await button(owner, '举报').first().click()
+  const report = dialog(owner)
+  await report.locator('[name=description]').fill('请审核这段选中的对方消息。')
+  await report.getByLabel('同时拉黑对方').check()
+  let submitted = 0
+  owner.on('request', (req) => {
+    if (req.method() === 'POST' && req.url().endsWith('/api/v1/reports')) submitted++
+  })
+  await owner.route('**/api/v1/me/blocked-users/102', (route) => route.abort('failed'), { times: 1 })
+  await button(report, '提交举报').click()
+  await expect(report.getByText('举报已提交，查看工单')).toBeVisible()
+  await expect(button(report, '重试举报')).toHaveCount(0)
+  await button(report, '重试拉黑').click()
+  await button(report, '完成').click()
+  await expect(owner.getByLabel('消息内容')).toBeDisabled()
+  expect(submitted).toBe(1)
+  expect(await app.rows("SELECT id FROM reports WHERE object_type='CHAT'")).toHaveLength(1)
+  expect(await app.rows('SELECT * FROM chat_evidences')).toHaveLength(1)
+  expect(await app.rows('SELECT blocker_id FROM chat_blocks')).toEqual([{ blocker_id: '101' }])
+})

@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline'
 import { once } from 'node:events'
 import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import pg from 'pg'
 
 export { expect }
@@ -36,6 +37,8 @@ export const test = base.extend({
     const db = new pg.Client({ connectionString: dbURL.href })
     const contexts = []
     const browserErrors = []
+    const sockets = new Set()
+    const requests = new Set()
     let server, exited
     try {
       await db.connect()
@@ -107,6 +110,19 @@ export const test = base.extend({
         }
         const tab = await context.newPage()
         tab.on('pageerror', (err) => browserErrors.push(err.message))
+        tab.on('websocket', (socket) => {
+          sockets.add(socket)
+          socket.once('close', () => sockets.delete(socket))
+        })
+        tab.on('request', (req) => {
+          if (req.url().includes('/api/v1/')) requests.add(req)
+        })
+        tab.on('requestfinished', (req) => requests.delete(req))
+        tab.on('requestfailed', (req) => requests.delete(req))
+        tab.on('response', (response) => {
+          if (response.status() >= 500 && response.url().endsWith('/events/batch'))
+            browserErrors.push('events/batch HTTP ' + response.status())
+        })
         return tab
       }
       const rows = async (sql, params) => (await db.query(sql, params)).rows
@@ -148,7 +164,6 @@ export const test = base.extend({
         mail: () => control('mail'),
         jobs: () => control('jobs'),
       })
-      expect(browserErrors, 'uncaught browser exceptions').toEqual([])
     } finally {
       await Promise.allSettled(
         contexts.flatMap((context) =>
@@ -157,6 +172,10 @@ export const test = base.extend({
             .map((page) => page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))),
         ),
       )
+      // Finish outstanding HTTP traffic and the chat close handshake before
+      // shutting down the disposable server. Do not delay the next test forever.
+      const limit = Date.now() + 1500
+      while ((sockets.size || requests.size) && Date.now() < limit) await delay(25)
       await Promise.allSettled(contexts.map((context) => context.close()))
       if (server && server.exitCode === null) {
         server.stdin.end('stop\n')
@@ -171,5 +190,6 @@ export const test = base.extend({
         await root.end()
       }
     }
+    expect(browserErrors, 'browser or event delivery errors').toEqual([])
   },
 })

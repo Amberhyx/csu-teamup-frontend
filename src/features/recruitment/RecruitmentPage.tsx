@@ -37,9 +37,10 @@ export default function RecruitmentPage({
   const session = useSession()
   const resource = useResource<Recruitment>('/recruitments/' + id, student, 30000)
   const unavailable = resource.error instanceof ApiError && [403, 404].includes(resource.error.status)
+  const visibleId = resource.data?.id
   useEffect(() => {
-    if (id) event('recruitment_view', id)
-  }, [id])
+    if (visibleId) event('recruitment_view', visibleId)
+  }, [visibleId])
   return (
     <>
       <Header title="招募详情" back={discovery} />

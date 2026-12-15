@@ -41,3 +41,43 @@ test('周报按北京时间汇总，零分母不推测，候补多次邀约只�
   await app.rows('UPDATE users SET is_test=true WHERE id=102')
   expect((await weekly(app)).applications.pending).toBe(0)
 })
+
+test('周报只计成功打开的招募，立即跨页时仍能完成一次上报', async ({ app }) => {
+  const team = await app.publish()
+  const page = await app.page(2, true)
+  const path = '/recruitments/' + team.id
+  const viewed = () => app.rows("SELECT reference FROM events WHERE type='recruitment_view' AND user_id=102")
+  const requests = []
+  page.on('request', (req) => {
+    if (!req.url().endsWith('/events/batch')) return
+    for (const event of req.postDataJSON().events)
+      if (event.type === 'recruitment_view') requests.push(event.reference_id)
+  })
+  // Hold the insert in PostgreSQL until after a full navigation. The team
+  // request and the user's ability to browse must remain independent.
+  await app.rows('BEGIN')
+  try {
+    await app.rows('LOCK TABLE events IN SHARE MODE')
+    await page.goto(path)
+    await expect(page.getByRole('heading', { name: team.title })).toBeVisible()
+    await expect
+      .poll(
+        async () =>
+          (
+            await app.row(
+              "SELECT EXISTS(SELECT 1 FROM pg_locks WHERE relation='events'::regclass AND NOT granted) AS waiting",
+            )
+          ).waiting,
+      )
+      .toBe(true)
+    await page.goto('about:blank')
+  } finally {
+    await app.rows('ROLLBACK')
+  }
+  await expect.poll(viewed).toEqual([{ reference: team.id }])
+  await app.rows("UPDATE recruitments SET moderation_status='HIDDEN' WHERE id=$1", [team.id])
+  await page.goto(path)
+  await expect(page.getByText('暂时无法查看招募')).toBeVisible()
+  expect(requests).toEqual([team.id])
+  expect(await viewed()).toHaveLength(1)
+})

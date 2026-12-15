@@ -21,7 +21,15 @@ export class ApiError extends Error {
   }
 }
 
-type Options = { method?: string; body?: unknown; signal?: AbortSignal; key?: string; anonymous?: boolean; cache?: RequestCache }
+type Options = {
+  method?: string
+  body?: unknown
+  signal?: AbortSignal
+  key?: string
+  anonymous?: boolean
+  cache?: RequestCache
+  keepalive?: boolean
+}
 export const apiOrigin = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 
 function createApi(namespace: string, storageKey: string) {
@@ -79,6 +87,7 @@ function createApi(namespace: string, storageKey: string) {
         cache: options.cache ?? 'no-store',
         credentials: sessionRequest ? 'include' : 'omit',
         signal: options.signal,
+        keepalive: options.keepalive,
         body: multipart ? (options.body as FormData) : JSON.stringify(options.body),
       })
     } catch (error) {
@@ -204,11 +213,14 @@ export function newKey() {
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
 }
 
-export function event(type: string, reference_id = '0', channel?: string,elapsed_seconds?:number) {
+export function event(type: string, reference_id = '0', channel?: string, elapsed_seconds?: number) {
   void student
     .getJson('/events/batch', {
       method: 'POST',
-      body: { events: [{ id: newKey(), type, reference_id, channel,elapsed_seconds }] },
+      // A link can leave this document before the observation reaches the server.
+      // Keep only this small event alive, never uploads or business commands.
+      keepalive: true,
+      body: { events: [{ id: newKey(), type, reference_id, channel, elapsed_seconds }] },
     })
     .catch(() => {})
 }
