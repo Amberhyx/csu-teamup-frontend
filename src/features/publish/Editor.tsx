@@ -1,5 +1,12 @@
 import { useState } from 'react'
-import { categoryIcons, extraLabels, categoryNames, categoryOrder, feeNames, visibilityNames } from '../../shared/model'
+import {
+  categoryIcons,
+  extraLabels,
+  categoryNames,
+  categoryOrder,
+  feeNames,
+  visibilityNames,
+} from '../../shared/model'
 import { Failure } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
 import { Icon } from '../../shared/ui/Icon'
@@ -12,13 +19,36 @@ import { TeamFacts } from '../recruitment/TeamFacts'
 import { joinModes, length, locations, timeTypes, toApiDate, toInputDate } from './form'
 import { Options } from './Options'
 import { type EditorProps, useRecruitEditor } from './useRecruitEditor'
+import { TemplateTools } from './TemplateTools'
 
 export function Editor(props: EditorProps) {
   const { source, me, reloadMe } = props
   const {
-    navigate, categories, form, tags, setTags, saved, preview, setPreview, uploads, setUploads,
-    errors, info, action, dirty, blocker, title, back, update, save, navigateAfterSave,
-    openPreview, normalized, diffs, publish,
+    navigate,
+    categories,
+    form,
+    tags,
+    setTags,
+    saved,
+    preview,
+    setPreview,
+    uploads,
+    setUploads,
+    errors,
+    info,
+    action,
+    dirty,
+    blocker,
+    title,
+    back,
+    update,
+    save,
+    navigateAfterSave,
+    openPreview,
+    normalized,
+    diffs,
+    publish,
+    payload,
   } = useRecruitEditor(props)
   const text = (
     key: 'title' | 'description' | 'time_note' | 'location' | 'fee_note' | 'requirements',
@@ -82,6 +112,14 @@ export function Editor(props: EditorProps) {
         }
       />
       <main className="page stack action-pad editor-page">
+        {!preview && !source && (
+          <TemplateTools
+            payload={payload}
+            categories={categories.data}
+            origin={props.origin}
+            initial={props.initial}
+          />
+        )}
         {!me?.verification.verified && (
           <div className="banner">
             {info || '完成校园认证后即可发布招募，当前可以保存草稿。'}{' '}
@@ -111,6 +149,12 @@ export function Editor(props: EditorProps) {
         {preview ? (
           <>
             <Section title={form.title}>
+              {!source && (
+                <p className="banner">
+                  已确认 {1 + form.external_count} 人 · 可招募 {form.capacity - 1 - form.external_count} 人 ·{' '}
+                  {visibilityNames[form.visibility]}
+                </p>
+              )}
               <TeamFacts
                 team={normalized}
                 showIcons
@@ -189,7 +233,10 @@ export function Editor(props: EditorProps) {
               {extraLabels[form.category] && (
                 <ExtraFields
                   key={form.category}
-                  name={categories.data?.find((item) => item.code === form.category)?.name || categoryNames[form.category]}
+                  name={
+                    categories.data?.find((item) => item.code === form.category)?.name ||
+                    categoryNames[form.category]
+                  }
                   fields={extraLabels[form.category]}
                   values={form.extra}
                   error={errors.extra}
@@ -362,7 +409,7 @@ export function Editor(props: EditorProps) {
               type="button"
               className="button primary"
               disabled={action.busy || uploads > 0}
-              onClick={() => openPreview(Date.now())}
+              onClick={() => void action.run(() => openPreview(Date.now()))}
             >
               {source ? '预览并更新' : '预览并发布'}
             </button>
@@ -402,7 +449,13 @@ export function Editor(props: EditorProps) {
   )
 }
 
-function ExtraFields({ name, fields, values, error, onChange }: {
+function ExtraFields({
+  name,
+  fields,
+  values,
+  error,
+  onChange,
+}: {
   name: string
   fields: Record<string, string>
   values: Record<string, string>
@@ -412,7 +465,12 @@ function ExtraFields({ name, fields, values, error, onChange }: {
   const filled = Object.values(values).filter((value) => value.trim()).length
   const [open, setOpen] = useState(filled > 0)
   return (
-    <details id="field-extra" className="extra-fields" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details
+      id="field-extra"
+      className="extra-fields"
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
       <summary>
         {name}需求（选填）
         <span>{filled ? '已填写 ' + filled + ' 项' : Object.values(fields).slice(0, 3).join('、')}</span>

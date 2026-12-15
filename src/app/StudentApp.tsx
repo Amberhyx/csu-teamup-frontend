@@ -6,7 +6,6 @@ import { useChatConnection, useChatUnread } from '../features/chat/useChatConnec
 import Discover from '../features/discover/Discover'
 import { Drafts } from '../features/personal/Drafts'
 import { MyHome } from '../features/personal/MyHome'
-import { MyTeams } from '../features/personal/MyTeams'
 import { Members } from '../features/recruitment/Members'
 import { TransferPage } from '../features/recruitment/TransferPage'
 import { student } from '../shared/api'
@@ -26,6 +25,8 @@ const ProfilePage = lazy(() => import('../features/account/ProfilePage').then(m 
 const Settings = lazy(() => import('../features/account/Settings').then(m => ({ default: m.Settings })))
 const VerificationPage = lazy(() => import('../features/account/VerificationPage').then(m => ({ default: m.VerificationPage })))
 const ChatRoute = lazy(() => import('../features/chat/ChatPage').then(m => ({ default: m.ChatRoute })))
+const MyTeams = lazy(() => import('../features/personal/MyTeams').then(m => ({ default: m.MyTeams })))
+const Templates = lazy(() => import('../features/publish/Templates'))
 const Publish = lazy(() => import('../features/publish/Publish'))
 const RecruitmentPage = lazy(() => import('../features/recruitment/RecruitmentPage'))
 const AccountAppeal = lazy(() => import('../features/account/Appeals').then(m => ({ default: m.AccountAppeal })))
@@ -300,6 +301,7 @@ export function StudentApp() {
                                     </RequireStudent>
                                 }
                             />
+                            <Route path="/me/templates" element={<RequireStudent><Templates/></RequireStudent>}/>
                             <Route
                                 path="/me/drafts"
                                 element={

@@ -115,6 +115,7 @@ export function MyHome({ me, error, reload }: { me?: Me; error?: Error; reload: 
                 to="/me/verification"
               />
               <MenuRow icon="edit" label="个人资料" hint="昵称、兴趣与技能" to="/me/profile" />
+              <MenuRow icon="clipboard" label="招募模板" hint="管理常用招募内容" to="/me/templates" />
               <MenuRow
                 icon="lock"
                 label="账号与隐私"

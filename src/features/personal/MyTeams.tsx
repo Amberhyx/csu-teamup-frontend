@@ -9,6 +9,7 @@ import { Pager } from '../../shared/ui/Pager'
 import { Segments } from '../../shared/ui/Segments'
 import { When } from '../../shared/ui/When'
 import { TeamCard } from '../recruitment/TeamCard'
+import { HistoryActions } from '../publish/TemplateTools'
 
 type History = {
   id: string
@@ -76,6 +77,7 @@ export function MyTeams({ relation }: { relation: 'owned' | 'joined' }) {
                 )}
               </Section>
             )}
+            {owned && item.recruitment && item.status!=='HIDDEN'&& <HistoryActions id={item.id}/>}
             {status === 'history' && item.membership && (
               <Section title="我的成员记录">
                 <p>

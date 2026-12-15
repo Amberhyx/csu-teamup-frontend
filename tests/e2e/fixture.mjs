@@ -116,6 +116,15 @@ export const test = base.extend({
           ...overrides,
         })
       await use({
+        upload: async (user, buffer, purpose = 'RECRUITMENT') => {
+          await api(user, '/me')
+          const response = await request.post('/api/v1/assets?purpose=' + purpose, {
+            headers: { Authorization: 'Bearer ' + tokens.get(user) },
+            multipart: { file: { name: 'test.png', mimeType: 'image/png', buffer } },
+          })
+          expect(response.status(), await response.text()).toBe(201)
+          return (await response.json()).id
+        },
         page,
         api,
         publish,

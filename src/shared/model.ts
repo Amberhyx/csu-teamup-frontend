@@ -153,6 +153,7 @@ export type Recruitment = Omit<RecruitInput, 'contacts'> & {
     reason?: string
   }
 }
+export type RecruitTemplate = Draft & { name:string }
 export type Draft = { id: string; version: number; updated_at: string; payload: Partial<RecruitInput> }
 export type TeamSummary = Pick<Recruitment,
   'id' | 'title' | 'status' | 'version' | 'confirmed_count' | 'remaining_count' | 'capacity' |

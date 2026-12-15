@@ -10,6 +10,7 @@ import {
   type Draft,
   type Me,
   type RecruitInput,
+  type RecruitTemplate,
   type Recruitment,
   validContacts,
   visibilityNames,
@@ -18,19 +19,22 @@ import { safePath } from '../../shared/navigation'
 import { blank, length, list } from './form'
 
 export type EditorProps = {
+  seed?: Partial<RecruitInput>
+  origin?: string
+  initial?: RecruitTemplate
   draft?: Draft
   source?: Recruitment
   me?: Me
   reloadMe: () => void
 }
 
-export function useRecruitEditor({ draft, source, me, reloadMe }: EditorProps) {
+export function useRecruitEditor({ draft, source, me, reloadMe, seed }: EditorProps) {
   const navigate = useNavigate()
   const here = useLocation()
   const allowNavigation = useRef(false)
   const categories = useResource<Category[]>('/categories')
   const [form, setForm] = useState<RecruitInput>(() => {
-    const original = draft?.payload || source
+    const original = draft?.payload || source || seed
     if (!original) return blank
     return {
       ...blank,
@@ -70,7 +74,7 @@ export function useRecruitEditor({ draft, source, me, reloadMe }: EditorProps) {
       !allowNavigation.current &&
       currentLocation.pathname + currentLocation.search !== nextLocation.pathname + nextLocation.search,
   )
-  const title = source ? '编辑招募' : '发布招募'
+  const title = source ? '编辑招募' : seed ? '发布新招募' : '发布招募'
   const back = source
     ? '/recruitments/' + source.id
     : saved
@@ -122,7 +126,7 @@ export function useRecruitEditor({ draft, source, me, reloadMe }: EditorProps) {
     allowNavigation.current = false
   }
 
-  function openPreview(now: number) {
+  async function openPreview(now: number) {
     const problems: Record<string, string> = {}
     if (
       !form.category ||
@@ -148,7 +152,10 @@ export function useRecruitEditor({ draft, source, me, reloadMe }: EditorProps) {
         problems[field] ||= '请把联系信息填写在受控联系入口'
     }
     for (const value of Object.values(form.extra)) {
-      if (/(?:^|\D)1[3-9]\d{9}(?:$|\D)/u.test(value) || privateValues.some((contact) => value.toLowerCase().includes(contact))) {
+      if (
+        /(?:^|\D)1[3-9]\d{9}(?:$|\D)/u.test(value) ||
+        privateValues.some((contact) => value.toLowerCase().includes(contact))
+      ) {
         problems.extra = '请把联系信息填写在受控联系入口'
         break
       }
@@ -178,7 +185,9 @@ export function useRecruitEditor({ draft, source, me, reloadMe }: EditorProps) {
     const limit = published + 90 * 86400000
     const deadline = form.deadline
       ? Date.parse(form.deadline)
-      : end === undefined ? published + 7 * 86400000 : Math.min(end, limit)
+      : end === undefined
+        ? published + 7 * 86400000
+        : Math.min(end, limit)
     if (!Number.isFinite(deadline) || (deadline <= now && form.deadline !== source?.deadline))
       problems.deadline = '招募截止时间须晚于当前时间'
     else if (deadline > limit) problems.deadline = '招募截止时间不能超过发布后 90 天'
@@ -200,6 +209,22 @@ export function useRecruitEditor({ draft, source, me, reloadMe }: EditorProps) {
       setInfo('请先完成校园认证，草稿可以继续保存。')
       window.scrollTo(0, 0)
       return
+    }
+    if (!source) {
+      if (
+        seed?.time_note &&
+        form.time_type !== 'FIXED' &&
+        form.time_note.trim() === seed.time_note.trim() &&
+        !window.confirm('时间说明仍与来源相同。确认它适用于这次新活动？')
+      )
+        return
+      try {
+        await student.getJson('/me/recruitment-preview', { method: 'POST', body: normalized })
+      } catch (error) {
+        categories.reload()
+        window.scrollTo(0, 0)
+        throw error
+      }
     }
     setPreview(true)
     window.scrollTo(0, 0)
@@ -250,8 +275,30 @@ export function useRecruitEditor({ draft, source, me, reloadMe }: EditorProps) {
     })
   }
   return {
-    navigate, categories, form, tags, setTags, saved, preview, setPreview, uploads, setUploads,
-    errors, info, action, dirty, blocker, title, back, update, save, navigateAfterSave,
-    openPreview, normalized, diffs, publish,
+    navigate,
+    categories,
+    form,
+    tags,
+    setTags,
+    saved,
+    preview,
+    setPreview,
+    uploads,
+    setUploads,
+    errors,
+    info,
+    action,
+    dirty,
+    blocker,
+    title,
+    back,
+    update,
+    save,
+    navigateAfterSave,
+    openPreview,
+    normalized,
+    diffs,
+    publish,
+    payload,
   }
 }
