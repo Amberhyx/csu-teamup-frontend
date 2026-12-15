@@ -15,6 +15,7 @@ const noticeNames: Record<string, string> = {
   PASSWORD_RESET: '已通过邮箱重设密码',
   PASSWORD_CHANGED: '账号密码已修改',
   APPLICATION_PENDING: '收到新的加入申请',
+  APPLICATION_NUDGE: '申请人提醒你处理加入申请',
   APPLICATION_ACCEPTED: '你的申请已通过',
   APPLICATION_REJECTED: '你的申请未通过',
   APPLICATION_INVALIDATED: '你的申请已失效',
@@ -51,7 +52,7 @@ function noticeTarget(item: Notification): { path: string; caption: string } {
   const team =
     item.recruitment_id && item.recruitment_id !== '0' ? '/recruitments/' + item.recruitment_id : ''
   if (item.type.startsWith('PASSWORD_')) return { path: '/me/help', caption: '查看账号帮助' }
-  if (item.type === 'APPLICATION_PENDING' && team)
+  if ((item.type === 'APPLICATION_PENDING' || item.type === 'APPLICATION_NUDGE') && team)
     return { path: query(team + '/applications', { focus: item.reference_id }), caption: '查看申请' }
   if (item.type === 'APPLICATION_ACCEPTED' && team)
     return { path: team + '?show=contacts', caption: '查看队伍状态' }
@@ -65,7 +66,7 @@ function noticeTarget(item: Notification): { path: string; caption: string } {
   if (item.type.startsWith('REPORT_'))
     return { path: '/me/reports/' + item.reference_id, caption: '查看举报' }
   if (item.type.startsWith('APPEAL_')) return { path: '/me/appeals', caption: '查看申诉' }
-  if (item.type.startsWith('APPLICATION_')) return { path: '/me/applications', caption: '查看申请状态' }
+  if (item.type.startsWith('APPLICATION_')) return { path: query('/me/applications', { focus: item.reference_id }), caption: '查看申请状态' }
   return { path: team || '/me/help', caption: team ? '查看招募' : '查看详情' }
 }
 

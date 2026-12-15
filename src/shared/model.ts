@@ -154,7 +154,20 @@ export type Recruitment = Omit<RecruitInput, 'contacts'> & {
   }
 }
 export type Draft = { id: string; version: number; updated_at: string; payload: Partial<RecruitInput> }
+export type TeamSummary = Pick<Recruitment,
+  'id' | 'title' | 'status' | 'version' | 'confirmed_count' | 'remaining_count' | 'capacity' |
+  'location_type' | 'school_name' | 'deadline' | 'join_mode'>
+
 export type Application = {
+  intended_role?: string
+  team?: TeamSummary
+  current_member: boolean
+  recruitment_status: string
+  can_nudge: boolean
+  can_reapply: boolean
+  can_chat: boolean
+  nudged_at?: string
+  held?: boolean
   id: string
   recruitment_id: string
   status: string

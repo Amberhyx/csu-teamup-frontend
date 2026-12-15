@@ -1,8 +1,10 @@
 import { applicationReason } from '../../shared/errorMessages'
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { query } from '../../shared/api'
-import { useCommand, useResource } from '../../shared/hooks'
+import { useAction, useCommand, useResource } from '../../shared/hooks'
+import { startConversation } from '../chat/conversations'
+import { useApplicationFilters } from '../recruitment/useApplicationFilters'
 import { statusNames, type Application } from '../../shared/model'
 import { Empty, Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
@@ -12,11 +14,13 @@ import { ReasonModal } from '../../shared/ui/ReasonModal'
 import { When } from '../../shared/ui/When'
 
 export function MyApplications({ reload }: { reload: () => void }) {
-  const [params] = useSearchParams()
-  const [filter, setFilter] = useState(params.get('filter') || '')
-  const [offset, setOffset] = useState(0)
-  const data = useResource<(Application & { current_member: boolean; recruitment_status: string })[]>(
-    query('/me/applications', { status: filter, limit: 20, offset }),
+  const { focus, filter, offset, update, setOffset } = useApplicationFilters()
+  const navigate = useNavigate()
+  const action = useAction()
+  const data = useResource<Application[]>(
+    query('/me/applications', focus ? { focus } : { status: filter, limit: 20, offset }),
+    undefined,
+    60000,
   )
   const [selected, setSelected] = useState<Application>()
   const command = useCommand()
@@ -24,57 +28,116 @@ export function MyApplications({ reload }: { reload: () => void }) {
     <>
       <Header title="我的申请" back="/me" />
       <main className="page stack">
-        <Field label="申请状态">
-          <select
-            value={filter}
-            onChange={(e) => {
-              setFilter(e.target.value)
-              setOffset(0)
-            }}
-          >
-            {[
-              ['', '全部'],
-              ['PENDING', '待处理'],
-              ['ACCEPTED', '已通过'],
-              ['REJECTED', '未通过'],
-              ['WITHDRAWN', '已撤回'],
-              ['INVALIDATED', '已失效'],
-            ].map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </Field>
+        {focus ? (
+          <button className="link-button accent" onClick={() => update({})}>
+            返回申请列表
+          </button>
+        ) : (
+          <Field label="申请状态">
+            <select
+              value={filter}
+              onChange={(e) => {
+                update({ filter: e.target.value })
+              }}
+            >
+              {[
+                ['', '全部'],
+                ['PENDING', '待处理'],
+                ['ACCEPTED', '已通过'],
+                ['REJECTED', '未通过'],
+                ['WITHDRAWN', '已撤回'],
+                ['INVALIDATED', '已失效'],
+              ].map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <Failure error={action.error} />
         <Failure error={data.error} retry={data.reload} />
         {data.loading && <Skeleton />}
         {data.data && !data.data.length && <Empty title="暂无申请记录" />}
         {data.data?.map((item) => (
-          <Section key={item.id} className="stack">
+          <Section key={item.id} className={focus ? 'stack highlight' : 'stack'}>
             <div className="spread">
-              <h2>{statusNames[item.status] || item.status}</h2>
-              <small>
-                <When date={item.created_at} />
-              </small>
+              <h2>{item.team?.title || '招募暂不可见'}</h2>
+              <span className="badge">{statusNames[item.status] || item.status}</span>
             </div>
-            {item.message && <p className="article">{item.message}</p>}
+            {item.team && (
+              <>
+                <p>
+                  {item.team.location_type === 'ONLINE' ? '线上' : item.team.school_name} ·{' '}
+                  {item.team.confirmed_count}/{item.team.capacity} 人 ·{' '}
+                  {statusNames[item.team.status] || item.team.status}
+                </p>
+                <small>
+                  招募截止 <When date={item.team.deadline} />
+                </small>
+                <div className="spread">
+                  <small>
+                    申请于 <When date={item.created_at} />
+                  </small>
+                  {item.intended_role && <strong>意向角色 · {item.intended_role}</strong>}
+                </div>
+                {item.message && <p className="article">{item.message}</p>}
+                {item.status === 'ACCEPTED' && !item.current_member && <small>已离队</small>}
+              </>
+            )}
             {item.reason && <p>{applicationReason(item.status, item.reason)}</p>}
-            <div className="inline wrap">
-              <Link
-                className="button"
-                to={'/recruitments/' + item.recruitment_id + (item.current_member ? '?show=contacts' : '')}
-              >
-                {item.current_member ? '前往队伍' : '查看招募'}
-              </Link>
-              {item.status === 'PENDING' && (
-                <button className="button danger" onClick={() => setSelected(item)}>
-                  撤回申请
-                </button>
-              )}
-            </div>
+            {item.team && (
+              <div className="inline wrap">
+                <Link
+                  className="button"
+                  to={'/recruitments/' + item.recruitment_id + (item.current_member ? '?show=contacts' : '')}
+                >
+                  {item.current_member ? '前往队伍' : item.can_reapply ? '重新申请' : '查看招募'}
+                </Link>
+                {item.status === 'PENDING' && (
+                  <>
+                    {item.can_chat && (
+                      <button
+                        className="button"
+                        disabled={action.busy}
+                        onClick={() =>
+                          void action.run(async () => {
+                            const thread = await startConversation(item.recruitment_id)
+                            navigate('/messages/' + thread.id)
+                          })
+                        }
+                      >
+                        联系队长
+                      </button>
+                    )}
+                    {item.can_nudge && (
+                      <button
+                        className="button"
+                        disabled={action.busy}
+                        onClick={() =>
+                          void action.run(async () => {
+                            try {
+                              await command('/applications/' + item.id + '/nudge')
+                            } finally {
+                              data.reload()
+                            }
+                          })
+                        }
+                      >
+                        提醒队长
+                      </button>
+                    )}
+                    {item.nudged_at && <small>已提醒</small>}
+                    <button className="button danger" onClick={() => setSelected(item)}>
+                      撤回申请
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
           </Section>
         ))}
-        <Pager offset={offset} count={data.data?.length || 0} setOffset={setOffset} />
+        {!focus && <Pager offset={offset} count={data.data?.length || 0} setOffset={setOffset} />}
         {selected && (
           <ReasonModal
             title="撤回加入申请"

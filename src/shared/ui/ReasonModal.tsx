@@ -8,6 +8,7 @@ export function ReasonModal({
   caption,
   required,
   fieldLabel = '原因',
+  maxLength = 300,
   close,
   submit,
 }: {
@@ -15,6 +16,7 @@ export function ReasonModal({
   caption: string
   required?: boolean
   fieldLabel?: string | null
+  maxLength?: number
   close: () => void
   submit: (reason: string) => Promise<void>
 }) {
@@ -34,7 +36,7 @@ export function ReasonModal({
       >
         {fieldLabel && (
           <Field label={required ? fieldLabel : fieldLabel + '（选填）'} required={required}>
-            <textarea name="reason" rows={3} required={required} maxLength={300} />
+            <textarea name="reason" rows={3} required={required} maxLength={maxLength} />
           </Field>
         )}
         <Failure error={action.error} />

@@ -233,11 +233,14 @@ function TeamView({
             className="form-grid"
             onSubmit={(e) => {
               e.preventDefault()
-              const message = new FormData(e.currentTarget).get('message')
+              const fields = new FormData(e.currentTarget)
+              const message = String(fields.get('message') || '').trim()
+              const intended_role = String(fields.get('intended_role') || '').trim()
               void action.run(async () => {
+                if (!cap.can_join && !message) throw new Error('请填写 1 至 300 字申请留言，不能只有空格。')
                 const response = await command<Application>(
                   teamPath + (cap.can_join ? '/join' : '/applications'),
-                  { version: team.version, message },
+                  { version: team.version, message, intended_role },
                 )
                 setDialog(undefined)
                 changed()
@@ -254,8 +257,11 @@ function TeamView({
             }}
           >
             <p>确认活动条件后提交，队伍当前剩余 {team.remaining_count} 个名额。</p>
-            <Field label="申请留言（选填）">
-              <textarea name="message" maxLength={300} rows={4} placeholder="介绍你自己或说明能参与的时间" />
+            <Field label="意向角色（选填）">
+              <input name="intended_role" maxLength={30} placeholder="例如后卫、设计、自习搭子" />
+            </Field>
+            <Field label={cap.can_join ? '加入留言（选填）' : '申请留言（必填）'} required={!cap.can_join}>
+              <textarea name="message" required={!cap.can_join} maxLength={300} rows={4} placeholder="介绍你自己或说明能参与的时间" />
             </Field>
             <Failure error={action.error} />
             <button className="button primary" disabled={action.busy}>
