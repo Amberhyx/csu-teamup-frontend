@@ -8,6 +8,16 @@
 
 React、TypeScript、Vite 和 React Router。学生端遵循后端 `design` 中的移动 H5 设计，管理端按 PRD 提供桌面运营工作台。
 
+## 组队功能与版本
+
+本轮按[十份 PRD](docs/prd/README.md)开发。前端和后端分别管理 Git 历史，当前前端提交对应的 Go 服务版本见[后端提交号](tests/e2e/backend-revision)。数据库应迁移至第 14 版。测试环境和运行方法见[隔离回归](tests/e2e/README.md)。
+
+- 账号与隐私支持邮箱找回、主动改密、退出其他设备、邮件偏好、私聊范围和黑名单。密码变更要求全部设备重登。
+- 发现页支持查找队伍或自愿公开名片的同学。普通邀请接受时再核对资格和名额，候补邀约在确认期限内保留席位。我的申请、待办和收藏读取相同的名额规则。
+- 分享支持站内链接、文案和二维码海报，受限队伍只生成通用内容。认证后可以继续查看原队，加入须本人确认。
+- 招募可从历史、个人模板或草稿进入编辑。每周活动最多 26 场。我的日程支持冲突提示、确认、请假、按场提醒和日历快照下载。
+- 运营后台在工作概览中提供按周汇总的业务指标。私聊举报仅展示选中证据，读取证据需要举报处理权限。
+
 ## 本地运行
 
 需要 Node.js 22.12 或以上版本。先按后端 README 启动 Go 服务及其依赖，再运行：
@@ -23,11 +33,7 @@ npm run dev
 
 ## 登录会话
 
-配套 Go 服务需支持 [Cookie 会话补丁](patches/refresh-cookie.patch)。在前端项目根目录运行以下命令后重启后端。如果已有相同改动，请跳过。
-
-```sh
-git -C ~/GolandProjects/csu-teamup apply "$PWD/patches/refresh-cookie.patch"
-```
+配套后端已内置浏览器 Cookie 会话支持。确认使用与本次前端匹配的提交后即可登录。
 
 浏览器使用 `X-Session-Mode: cookie` 请求登录、注册和刷新。Go 服务通过 `Set-Cookie` 写入或轮换 HttpOnly、Secure、SameSite=Lax 的刷新凭证，学生端和管理端使用独立的名称与路径。页面启动时向当前端的 `/auth/refresh` 发送空 JSON 对象，Access Token 仅保存在内存。退出登录时服务端撤销会话并清除 Cookie。旧版浏览器存储的令牌将被移除，升级后需重新登录。
 
@@ -44,7 +50,7 @@ git -C ~/GolandProjects/csu-teamup apply "$PWD/patches/refresh-cookie.patch"
 | [shared](src/shared) | 请求客户端、通用 Hooks、数据模型、导航工具和复用 UI |
 | [styles](src/styles) | 学生端及公共样式，由 index.css 统一控制加载顺序 |
 
-学生端分为发现（discover）、招募详情与队伍管理（recruitment）、发布（publish）、账号（account）、个人中心（personal）、意见反馈（feedback）和私聊（chat）。管理端的路由、页面和独立样式放在 [admin](src/features/admin)。
+学生端分为发现（discover）、招募详情与队伍管理（recruitment）、发布（publish）、账号（account）、个人中心（personal）、意见反馈（feedback）、私聊（chat）、名片（cards）、候补（waitlist）、收藏订阅（following）和日程（calendar）。管理端的路由、页面和独立样式放在 [admin](src/features/admin)。
 
 仅在单个业务内使用的代码就近放置。跨业务复用且不依赖具体页面的组件放入 [shared/ui](src/shared/ui)。保持 shared 不引用 features 或 app。提交前运行 `npm test`、`npm run lint` 和 `npm run build`。
 
@@ -62,7 +68,7 @@ git -C ~/GolandProjects/csu-teamup apply "$PWD/patches/refresh-cookie.patch"
 
 ## 私聊与消息缓存
 
-招募详情页对已登录的非发起人显示「私聊发起人」，点击后创建或复用与发起人的会话并进入聊天页。消息页新增「通知 / 私聊」切换：私聊列表显示对方昵称、招募标题、最后一条消息和未读数，底部导航的角标同时统计站内通知和私聊未读消息。
+招募详情页对已登录的非发起人显示「私聊发起人」，点击后创建或复用与发起人的会话并进入聊天页。消息页新增「通知 / 私聊」切换：私聊列表显示对方昵称、招募标题、最后一条消息和未读数，底部导航的角标同时统计站内通知和私聊未读消息。静音会话的未读只在会话内显示。任一方拉黑后禁止新消息，并停止相关发件箱重试。
 
 聊天数据分为三层：
 
@@ -78,7 +84,7 @@ git -C ~/GolandProjects/csu-teamup apply "$PWD/patches/refresh-cookie.patch"
 
 ## 时间与时区
 
-招募的开始/结束时间和招募截止时间在日历中统一按 `Asia/Shanghai`（UTC+8）展示和录入；提交时转换为带 `+08:00` 的 RFC3339。后端返回的时间可能带 `Z`，也可能带服务器本地时区（例如 `+08:00`），前端都按绝对时刻解析后再按 `Asia/Shanghai` 格式化，不会因为服务器时区不同而出现二次偏移。
+招募的开始/结束时间和招募截止时间在日历中统一按 `Asia/Shanghai`（UTC+8）展示和录入；提交时将北京时间转换为 RFC3339 绝对时刻。后端返回的时间可能带 `Z`，也可能带服务器本地时区（例如 `+08:00`），前端都按绝对时刻解析后再按 `Asia/Shanghai` 格式化，不会因为服务器时区不同而出现二次偏移。
 
 ## 检查与部署
 
