@@ -3,6 +3,7 @@ import {
   categoryIcons,
   extraFacts,
   statusNames,
+  slotLabel,
   timeLabel,
   type Recruitment,
   visibilityNames,
@@ -11,12 +12,15 @@ import { useCategoryName } from '../../shared/categories'
 import { Icon } from '../../shared/ui/Icon'
 import { Avatar } from '../../shared/ui/Media'
 import { FavoriteButton } from '../following/FavoriteButton'
+import { roleText, offeredRoles } from './roles'
 
 export function TeamCard({ team }: { team: Recruitment }) {
   const name = useCategoryName(team.category)
   const extra = extraFacts(team)
   const priority = extra.filter(({ key }) => key === 'role' || key === 'skills' || key === 'level')
-  const needs = (priority.length ? priority : extra.slice(0, 1)).map(({ value }) => value).join(' · ')
+  const needs = team.role_availability?.length
+    ? offeredRoles(team).map(roleText).join('，')
+    : (priority.length ? priority : extra.slice(0, 1)).map(({ value }) => value).join(' · ')
   const open = team.status === 'OPEN'
   return (
     <article className="panel team-card">
@@ -41,16 +45,33 @@ export function TeamCard({ team }: { team: Recruitment }) {
         <Link to={'/recruitments/' + team.id}>{team.title}</Link>
       </h2>
       {needs && <p className="team-needs">{needs}</p>}
+      {team.match_reasons?.map((text) => (
+        <small key={text} className="muted">
+          {text}
+        </small>
+      ))}
       {team.time_type && (
         <>
           <div className="team-meta">
             <Icon name="calendar" size={16} />
-            <span>{timeLabel(team)}</span>
+            <span>{team.matched_session ? slotLabel(team.matched_session, true) : timeLabel(team)}</span>
           </div>
           <div className="team-meta">
             <Icon name="pin" size={16} />
-            <span>{team.location_type === 'ONLINE' ? '线上' : team.location || '线下'}</span>
+            <span>
+              {[
+                team.school_name,
+                team.campus_name,
+                team.matched_session?.location ||
+                  team.sessions?.[0]?.location ||
+                  (team.location_type === 'ONLINE' ? '线上' : team.location || '线下'),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
           </div>
+          {!!team.conflicting_count && <small>另有 {team.conflicting_count} 场与我的日程冲突</small>}
+          {team.capabilities?.can_wait && <span className="badge">可候补</span>}
         </>
       )}
       <div className="spread team-foot">

@@ -19,10 +19,13 @@ export default function Publish({ me, error, reloadMe }: { me?: Me; error?: Erro
   const reuse = params.get('reuse')
   const template = params.get('template')
   const example = params.get('example')
+  const category = params.get('category')
+  const keyword = params.get('keyword')?.trim().slice(0, 40)
   const historical = useResource<Partial<RecruitInput>>(reuse ? '/recruitments/' + reuse + '/reuse' : null)
   const personal = useResource<RecruitTemplate[]>(template ? '/me/templates' : null)
   const initial = personal.data?.find((t) => t.id === template)
-  const examples = useResource<Category[]>(example ? '/categories' : null)
+  const examples = useResource<Category[]>(example || category ? '/categories' : null)
+  const selected = examples.data?.find((row) => row.code === category && row.enabled)
   const sample = examples.data?.find((t) => t.code === example && t.enabled)
   const drafts = useResource<Draft[]>(draftId && !id ? '/me/drafts' : null)
   const source = useResource<Recruitment>(id ? '/recruitments/' + id : null)
@@ -87,7 +90,15 @@ export default function Publish({ me, error, reloadMe }: { me?: Me; error?: Erro
               : undefined
       }
       initial={initial}
-      seed={historical.data || initial?.payload || (sample ? { category: sample.code } : undefined)}
+      seed={
+        historical.data ||
+        initial?.payload ||
+        (sample
+          ? { category: sample.code }
+          : keyword || selected
+            ? { ...(selected && { category: selected.code }), ...(keyword && { title: keyword }) }
+            : undefined)
+      }
     />
   )
 }

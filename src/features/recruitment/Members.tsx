@@ -8,8 +8,11 @@ import { Header, Section } from '../../shared/ui/Layout'
 import { Avatar } from '../../shared/ui/Media'
 import { Modal } from '../../shared/ui/Modal'
 import { ReasonModal } from '../../shared/ui/ReasonModal'
+import { CaptainOffer, RespondRole } from './RoleOffers'
+import { RoleSummary } from './RoleChoices'
 
 export type Transfer = {
+  server_time?: string
   id: string
   from_user: string
   to_user: string
@@ -41,6 +44,7 @@ export function Members() {
         />
         <Failure error={action.error} />
         {members.loading && <Skeleton count={1} />}
+        {team.data && <RoleSummary team={team.data} />}
         {record && (
           <Link className="banner" to={'/transfers/' + record.id}>
             转让邀请已发送，查看进度 ›
@@ -55,6 +59,37 @@ export function Members() {
               </Link>
               <span className="badge">{item.role === 'OWNER' ? '发起人' : '成员'}</span>
             </div>
+            {team.data?.role_availability && (
+              <>
+                <p>
+                  当前分工 ·{' '}
+                  {team.data.role_availability.find((r) => r.id === item.role_id)?.name || '暂不分岗'}
+                </p>
+                {team.data.capabilities.can_edit && item.role !== 'OWNER' && (
+                  <CaptainOffer
+                    source={members}
+                    member={item}
+                    team={team.data}
+                    reload={() => {
+                      team.reload()
+                      members.reload()
+                    }}
+                  />
+                )}
+                {!team.data.capabilities.can_manage && item.role_offer && (
+                  <RespondRole
+                    source={members}
+                    offer={item.role_offer}
+                    key={item.role_offer.id}
+                    team={team.data}
+                    reload={() => {
+                      team.reload()
+                      members.reload()
+                    }}
+                  />
+                )}
+              </>
+            )}
             {team.data?.capabilities.can_manage &&
               team.data.activity_status === 'ACTIVE' &&
               item.role !== 'OWNER' &&

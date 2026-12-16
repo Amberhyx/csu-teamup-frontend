@@ -1,15 +1,27 @@
+import { MemberLinks } from '../recruitment/MemberLinks'
 import { Conflicts } from '../calendar/Conflicts'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useDeadlines } from '../../shared/useDeadlines'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { query, student } from '../../shared/api'
 import { useAction, useCommand, useResource } from '../../shared/hooks'
-import { dateLabel, timeLabel, feeNames, type TeamSummary, type Recruitment } from '../../shared/model'
+import {
+  dateLabel,
+  timeLabel,
+  slotLabel,
+  feeNames,
+  type TeamSummary,
+  type Recruitment,
+} from '../../shared/model'
 import { Failure, Empty, Skeleton } from '../../shared/ui/Feedback'
 import { Header, Section } from '../../shared/ui/Layout'
 import { Modal } from '../../shared/ui/Modal'
 import { Pager } from '../../shared/ui/Pager'
+import { RoleChoice, RoleSummary } from '../recruitment/RoleChoices'
 
 type Entry = {
+  proposed_id?: string
+  role_id?: string
   id: string
   version: number
   team?: TeamSummary
@@ -41,21 +53,17 @@ const actions: Record<string, string> = {
   withdraw: '退出候补',
 }
 
-function Countdown({ entry, reload }: { entry: Entry; reload: () => void }) {
-  const initial = Math.max(0, Date.parse(entry.expires_at!) - Date.parse(entry.server_time))
-  const [left, setLeft] = useState(Math.ceil(initial / 1000))
-  useEffect(() => {
-    const end = Date.now() + initial
-    const timer = window.setInterval(() => {
-      const seconds = Math.max(0, Math.ceil((end - Date.now()) / 1000))
-      setLeft(seconds)
-      if (seconds <= 0) {
-        window.clearInterval(timer)
-        reload()
-      }
-    }, 1000)
-    return () => window.clearInterval(timer)
-  }, [initial, reload])
+function deadline(entry: Entry) {
+  const until = entry.team?.deadline
+  const offer = entry.status === 'OFFERED' ? entry.expires_at : undefined
+  return {
+    server_time: entry.server_time,
+    due_at: !offer || (until && Date.parse(until) < Date.parse(offer)) ? until : offer,
+  }
+}
+
+function Countdown({ entry, remaining }: { entry: Entry; remaining: number }) {
+  const left = Math.max(0, Math.ceil(remaining / 1000))
   return (
     <p className="banner">
       北京时间 {dateLabel(entry.expires_at, true)} 截止 ·{' '}
@@ -78,6 +86,22 @@ export default function Waitlist({ reload }: { reload: () => void }) {
   )
   const team = useResource<Recruitment>(id ? base : null, student, 15000)
   const [selected, setSelected] = useState<{ entry: Entry; operation: string }>()
+  const timeLeft = useDeadlines(
+    list.data?.filter((w) => ['OFFERED', 'WAITING', 'RECONFIRM'].includes(w.status)).map(deadline),
+    list,
+  )
+  const current = list.data?.find((row) => row.id === selected?.entry.id)
+  const changed =
+    !!selected &&
+    (!current ||
+      !!list.error ||
+      current.version !== selected.entry.version ||
+      current.action_id !== selected.entry.action_id ||
+      current.status !== selected.entry.status ||
+      timeLeft(deadline(current)) <= 0 ||
+      (selected.operation !== 'withdraw' && current.team?.status === 'PAUSED') ||
+      (selected.operation === 'offer' && !current.can_offer))
+  const [roleID, setRoleID] = useState('')
   const [message, setMessage] = useState('')
   const act = useAction()
   const command = useCommand()
@@ -90,16 +114,18 @@ export default function Waitlist({ reload }: { reload: () => void }) {
     act.clear()
     setMessage('')
     setSelected({ entry, operation })
+    setRoleID(operation === 'accept' ? entry.proposed_id || entry.role_id || '' : '')
   }
   function clear() {
     setParams(id ? {} : { tab: 'waitlist' }, { replace: true })
   }
   const decide = (confirm = false) =>
     void act.run(async () => {
-      if (!selected) return
+      if (!selected || changed) return
       const { entry: w, operation } = selected
       const result = await command<Entry>('/waitlist/' + w.id + '/' + operation, {
         action_id: w.action_id,
+        role_id: roleID || undefined,
         confirm_conflict: confirm,
         version: w.version,
       })
@@ -163,8 +189,9 @@ export default function Waitlist({ reload }: { reload: () => void }) {
         {list.data?.map((w) => {
           const direct = w.team?.join_mode === 'DIRECT'
           const offered = w.status === 'OFFERED'
-          const running = w.team && ['OPEN', 'FULL'].includes(w.team.status)
-          const active = ['WAITING', 'RECONFIRM', 'OFFERED'].includes(w.status)
+          const remaining = timeLeft(deadline(w))
+          const running = w.team && ['OPEN', 'FULL'].includes(w.team.status) && remaining > 0 && !list.error
+          const active = ['WAITING', 'RECONFIRM', 'OFFERED'].includes(w.status) && remaining > 0
           return (
             <Section key={w.id} className="stack">
               <div className="spread">
@@ -175,15 +202,21 @@ export default function Waitlist({ reload }: { reload: () => void }) {
                 登记于 {dateLabel(w.created_at, true)} {w.team && (direct ? '· 按顺序补位' : '· 队长挑选')}
               </small>
               {w.role?.trim() && <p>意向角色 · {w.role}</p>}
+              {w.proposed_id && offered && (
+                <strong>
+                  本次补位岗位 · {w.team?.role_availability?.find((r) => r.id === w.proposed_id)?.name}
+                </strong>
+              )}
+              {w.team && <RoleSummary team={w.team} />}
               {!!w.skills?.length && <p>技能 · {w.skills.join(' / ')}</p>}
               {w.team?.status === 'PAUSED' && active && <p>已暂停，恢复后保留原登记顺序。</p>}
               {w.status === 'WAITING' && (
                 <p>{direct ? '当前顺位 · 第 ' + w.position + ' 位' : '等待队长选择'}</p>
               )}
-              {offered && w.expires_at && <Countdown key={w.action_id} entry={w} reload={list.reload} />}
+              {offered && w.expires_at && <Countdown key={w.action_id} entry={w} remaining={remaining} />}
               {w.status === 'RECONFIRM' && <p>队伍条件已变更，重新确认后按原登记顺序参与补位。</p>}
               <div className="inline wrap">
-                {id && w.can_offer && (
+                {id && w.can_offer && running && (
                   <button className="button primary" onClick={() => choose(w, 'offer')}>
                     发出补位邀约
                   </button>
@@ -202,6 +235,9 @@ export default function Waitlist({ reload }: { reload: () => void }) {
                   <button className="button" onClick={() => choose(w, 'withdraw')}>
                     {offered ? '放弃名额' : '退出候补'}
                   </button>
+                )}
+                {!id && w.status === 'ACCEPTED' && w.team?.contact_mode === 'IN_APP' && (
+                  <MemberLinks id={w.team.id} />
                 )}
                 {!id && w.team && (
                   <Link className="link-button" to={'/recruitments/' + w.team.id}>
@@ -227,6 +263,38 @@ export default function Waitlist({ reload }: { reload: () => void }) {
             }}
           >
             <div className="stack">
+              {changed && (
+                <p role="alert" className="banner">
+                  状态可能已变，请关闭后查看最新结果。
+                  <button className="link-button" onClick={refresh}>
+                    重试
+                  </button>
+                </p>
+              )}
+              {selected.entry.team?.role_availability &&
+                ['offer', 'reconfirm'].includes(selected.operation) && (
+                  <>
+                    <RoleChoice
+                      team={selected.entry.team}
+                      selected={roleID}
+                      update={setRoleID}
+                      label={selected.operation === 'offer' ? '补位岗位' : '候补角色'}
+                      availableOnly={selected.operation === 'offer'}
+                    />
+                    {selected.operation === 'offer' && roleID && selected.entry.role_id !== roleID && (
+                      <small>与原意向不同，须本人确认后才能加入。</small>
+                    )}
+                  </>
+                )}
+              {selected.operation === 'accept' && selected.entry.role_id && selected.entry.team && (
+                <>
+                  <strong>
+                    确认补位 · {selected.entry.proposed_id && selected.entry.role + ' → '}
+                    {selected.entry.team.role_availability?.find((r) => r.id === roleID)?.name}
+                  </strong>
+                  <RoleSummary team={selected.entry.team} skills />
+                </>
+              )}
               {selected.operation === 'withdraw' ? (
                 <p>退出后立即释放保留席位，重新登记将排到队尾。</p>
               ) : selected.operation === 'offer' ? (
@@ -236,12 +304,20 @@ export default function Waitlist({ reload }: { reload: () => void }) {
                   entry={selected.entry}
                   accept={selected.operation === 'accept'}
                   submit={decide}
-                  busy={act.busy}
+                  busy={act.busy || changed || (!!selected.entry.team?.role_availability && !roleID)}
                 />
               )}
               <Failure error={act.error} />
               {['withdraw', 'offer'].includes(selected.operation) && (
-                <button className="button primary" disabled={act.busy} onClick={() => decide()}>
+                <button
+                  className="button primary"
+                  disabled={
+                    act.busy ||
+                    changed ||
+                    (selected.operation === 'offer' && !!selected.entry.team?.role_availability && !roleID)
+                  }
+                  onClick={() => decide()}
+                >
                   {selected.operation === 'offer' ? '确认发出' : '确认退出'}
                 </button>
               )}
@@ -273,9 +349,18 @@ function Arrangement({
       {r && (
         <>
           <h3>{r.title}</h3>
-          <p>
-            {timeLabel(r)} · {r.location}
-          </p>
+          {r.sessions?.length ? (
+            r.sessions.map((slot) => (
+              <p key={slot.id}>
+                {slotLabel(slot, true)} · {slot.location_type === 'ONLINE' ? '线上' : '线下'} ·{' '}
+                {slot.location}
+              </p>
+            ))
+          ) : (
+            <p>
+              {timeLabel(r)} · {r.location}
+            </p>
+          )}
           <p>
             {feeNames[r.fee_type]} {r.fee_note} {r.requirements}
           </p>

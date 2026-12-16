@@ -5,9 +5,15 @@ import { Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Icon } from '../../shared/ui/Icon'
 import { TeamCard } from '../recruitment/TeamCard'
 import { CampusScene } from './CampusScene'
+import { VerificationGuide } from './SearchResume'
+import type { Me } from '../../shared/model'
+import { query } from '../../shared/api'
+import { readFilters, timeOptions } from '../following/filters'
 import { readFeed, type Feed, type Results } from './feed'
 
 type FeedProps = {
+  explain: () => void
+  me?: Me
   onSubscribe: (source: 'RESULTS' | 'EMPTY') => void
   path: string
   active: boolean
@@ -19,6 +25,8 @@ type FeedProps = {
 }
 
 export function DiscoverFeed({
+  explain,
+  me,
   path,
   active,
   scope,
@@ -91,6 +99,21 @@ export function DiscoverFeed({
     return () => observer.disconnect()
   }, [entry, active, data, busy, error])
   const scoped = scope !== 'all'
+  const f = readFilters(path)
+  const relax = (
+    [
+      ['time', f.time && (timeOptions[f.time] || f.time)],
+      ['evening', f.evening && '晚上'],
+      ['fee_type', f.fee_type && '费用限制'],
+      ['location_type', f.location_type && '地点限制'],
+      ['join_mode', f.join_mode && '加入方式限制'],
+      ['hide_conflicts', f.hide_conflicts && '隐藏冲突'],
+      ['category', f.category && '分类限制'],
+      ['q', f.q && '关键词'],
+    ] as const
+  ).find(([, label]) => label)
+  const undated = (team: Results['items'][number]) =>
+    f.hide_conflicts && ['FLEXIBLE', 'RECURRING'].includes(team.time_type)
   const subscribe = active && (
     <button
       ref={subscribeRef}
@@ -108,7 +131,9 @@ export function DiscoverFeed({
       ? '暂时没有符合条件的招募'
       : scoped
         ? (scope === 'school' ? '本校' : '该城市') + '暂时没有招募'
-        : '暂时没有公开招募'
+        : me?.verification.verified
+          ? '暂时没有可参与的招募'
+          : '暂时没有公开招募'
 
   return (
     <div className="discover-feed">
@@ -135,35 +160,57 @@ export function DiscoverFeed({
         <div className="feed-empty" role="status">
           <CampusScene />
           <h2>{emptyTitle}</h2>
+          {!me?.verification.verified ? (
+            active && <VerificationGuide me={me} path={path} browse={() => void load()} explain={explain} />
+          ) : (
+            <>
+              {relax && (
+                <Link
+                  className="button primary"
+                  to={(() => {
+                    const params = new URLSearchParams(path.split('?')[1])
+                    params.delete(relax[0])
+                    params.delete('preferred_city_id')
+                    return '/?' + params.toString()
+                  })()}
+                >
+                  取消{relax[1]}
+                </Link>
+              )}
+              {scoped && !relax && (
+                <button className="button" onClick={showAll}>
+                  查看全部地区
+                </button>
+              )}
+              <Link className="button" to={query('/publish', { category: f.category, keyword: f.q })}>
+                <Icon name="plus" size={17} />
+                发起招募
+              </Link>
+            </>
+          )}
           {subscribe}
-          <p>
-            {filtered
-              ? '换个关键词，或试试更宽松的条件。'
-              : scoped
-                ? '扩大浏览范围，看看其他地方的队伍。'
-                : '从一次约球、一次自习，或一场比赛开始。'}
-          </p>
-          {filtered ? (
-            <button className="button" onClick={clear}>
+          {filtered && (
+            <button className="link-button" onClick={clear}>
               清除筛选
             </button>
-          ) : scoped ? (
-            <button className="button" onClick={showAll}>
-              查看全部地区
-            </button>
-          ) : (
-            <Link className="button primary" to="/publish">
-              <Icon name="plus" size={17} />
-              发起招募
-            </Link>
           )}
         </div>
       )}
       {data && (
         <div className="stack discover-feed-results" aria-busy={busy}>
-          {data.items.map((team) => (
-            <TeamCard key={team.id} team={team} />
-          ))}
+          {data.items
+            .filter((team) => !undated(team))
+            .map((team) => (
+              <TeamCard key={team.id} team={team} />
+            ))}
+          {data.items.some(undated) && (
+            <>
+              <h3>时间待定 · 无法判断冲突</h3>
+              {data.items.filter(undated).map((team) => (
+                <TeamCard key={team.id} team={team} />
+              ))}
+            </>
+          )}
           {data.next_cursor && (
             <button className="button" disabled={busy} onClick={() => void load(data)}>
               {busy ? '加载中…' : '加载更多'}

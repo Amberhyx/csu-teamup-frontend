@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { query } from '../../shared/api'
+import { query, student } from '../../shared/api'
 import { useResource } from '../../shared/hooks'
 import { statusNames, type Recruitment } from '../../shared/model'
 import { Empty, Failure, Skeleton } from '../../shared/ui/Feedback'
@@ -33,7 +33,11 @@ export function MyTeams({ relation }: { relation: 'owned' | 'joined' }) {
       ]
   const [status, setStatus] = useState(options[0][0])
   const [offset, setOffset] = useState(0)
-  const data = useResource<History[]>(query('/me/recruitments', { relation, status, limit: 20, offset }))
+  const data = useResource<History[]>(
+    query('/me/recruitments', { relation, status, limit: 20, offset }),
+    student,
+    30000,
+  )
   return (
     <>
       <Header
@@ -77,7 +81,7 @@ export function MyTeams({ relation }: { relation: 'owned' | 'joined' }) {
                 )}
               </Section>
             )}
-            {owned && item.recruitment && item.status!=='HIDDEN'&& <HistoryActions id={item.id}/>}
+            {owned && item.recruitment && item.status !== 'HIDDEN' && <HistoryActions id={item.id} />}
             {status === 'history' && item.membership && (
               <Section title="我的成员记录">
                 <p>

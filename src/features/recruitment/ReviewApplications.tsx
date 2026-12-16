@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { newKey, query, student } from '../../shared/api'
 import { useApplicationFilters } from './useApplicationFilters'
+import { isFull, offeredRoles } from './roles'
+import { RoleSummary } from './RoleChoices'
+import { CaptainOffer } from './RoleOffers'
 import { Modal } from '../../shared/ui/Modal'
 import { ProfileDetails } from '../../shared/ui/ProfileDetails'
 import { useAction, useCommand, useResource } from '../../shared/hooks'
@@ -18,7 +21,8 @@ import { When } from '../../shared/ui/When'
 export function ReviewApplications({ reload }: { reload: () => void }) {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { focus, filter, role, sort, held, offset, setOffset, update } = useApplicationFilters()
+  const { focus, filter, role, roleID, flexible, sort, held, offset, setOffset, update } =
+    useApplicationFilters()
   const [welcome, setWelcome] = useState<{ id: string; key: string }>()
   const greet = useAction()
   async function conversation(id: string) {
@@ -31,7 +35,18 @@ export function ReviewApplications({ reload }: { reload: () => void }) {
   const applications = useResource<Application[]>(
     query(
       base + '/applications',
-      focus ? { focus } : { status: filter, role, sort, held: held ? '1' : '', limit: 20, offset },
+      focus
+        ? { focus }
+        : {
+            status: filter,
+            role,
+            role_id: roleID,
+            flexible: flexible ? '1' : '',
+            sort,
+            held: held ? '1' : '',
+            limit: 20,
+            offset,
+          },
     ),
   )
   const action = useAction()
@@ -71,6 +86,7 @@ export function ReviewApplications({ reload }: { reload: () => void }) {
             {team.data.reserved_count > 0 && ' · ' + team.data.reserved_count + ' 席待确认'}
           </p>
         )}
+        {team.data && <RoleSummary team={team.data} />}
         {focus ? (
           <button className="link-button accent" onClick={() => update({})}>
             查看全部申请
@@ -87,6 +103,8 @@ export function ReviewApplications({ reload }: { reload: () => void }) {
                 >
                   <option value="">全部</option>
                   <option value="PENDING">待处理</option>
+                  <option value="RECONFIRM">等学生确认</option>
+                  {team.data?.role_availability && <option value="ROLE_OFFER">等本人回应调剂</option>}
                   <option value="ACCEPTED">已接受</option>
                   <option value="REJECTED">已拒绝</option>
                   <option value="INVALIDATED">已失效</option>
@@ -100,14 +118,37 @@ export function ReviewApplications({ reload }: { reload: () => void }) {
                 </select>
               </Field>
             </div>
-            <Field label="意向角色">
-              <input
-                value={role}
-                maxLength={30}
-                placeholder="按角色筛选"
-                onChange={(e) => update({ role: e.target.value })}
-              />
-            </Field>
+            {team.data?.role_availability ? (
+              <>
+                <Field label="意向角色">
+                  <select value={roleID} onChange={(e) => update({ role_id: e.target.value, role: '' })}>
+                    <option value="">全部岗位</option>
+                    {offeredRoles(team.data).map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <label className="inline">
+                  <input
+                    type="checkbox"
+                    checked={flexible}
+                    onChange={(e) => update({ flexible: e.target.checked ? '1' : '' })}
+                  />
+                  只看愿意调剂
+                </label>
+              </>
+            ) : (
+              <Field label="意向角色">
+                <input
+                  value={role}
+                  maxLength={30}
+                  placeholder="按角色筛选"
+                  onChange={(e) => update({ role: e.target.value })}
+                />
+              </Field>
+            )}
             <label className="inline">
               <input
                 type="checkbox"
@@ -160,6 +201,21 @@ export function ReviewApplications({ reload }: { reload: () => void }) {
               </Link>
             )}
             {item.reason && <small>{applicationReason(item.status, item.reason)}</small>}
+            {team.data && (
+              <CaptainOffer
+                source={applications}
+                team={team.data}
+                application={item}
+                reload={() => {
+                  team.reload()
+                  applications.reload()
+                  reload()
+                }}
+              />
+            )}
+            {item.status === 'PENDING' && team.data && isFull(team.data, item.role_id) && (
+              <p className="banner">{item.intended_role}已齐，请先调整计划或询问调剂。</p>
+            )}
             {item.status === 'PENDING' && team.data?.capabilities.can_decide_applications && (
               <div className="inline wrap">
                 {item.can_wait &&
@@ -209,12 +265,16 @@ export function ReviewApplications({ reload }: { reload: () => void }) {
                 </button>
                 <button
                   className="button primary"
-                  disabled={action.busy || team.data.status !== 'OPEN'}
+                  disabled={action.busy || team.data.status !== 'OPEN' || isFull(team.data, item.role_id)}
                   onClick={() => {
                     if (window.confirm('同意后将占用一个队伍名额，确认通过申请？'))
                       void action.run(async () => {
                         try {
-                          complete(await command<Application>('/applications/' + item.id + '/accept'))
+                          complete(
+                            await command<Application>('/applications/' + item.id + '/accept', {
+                              version: item.terms_version,
+                            }),
+                          )
                         } finally {
                           applications.reload()
                           team.reload()
@@ -279,7 +339,12 @@ export function ReviewApplications({ reload }: { reload: () => void }) {
             caption="确认拒绝"
             close={() => setChoice(undefined)}
             submit={async (reason) => {
-              complete(await command<Application>('/applications/' + choice.id + '/reject', { reason }))
+              complete(
+                await command<Application>('/applications/' + choice.id + '/reject', {
+                  reason,
+                  version: choice.terms_version,
+                }),
+              )
               setChoice(undefined)
             }}
           />

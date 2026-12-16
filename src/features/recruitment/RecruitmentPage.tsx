@@ -19,6 +19,8 @@ import { startConversation } from '../chat/conversations'
 import { ContactsPanel, type ContactPhase } from './ContactsPanel'
 import { Manage } from './Manage'
 import { TeamFacts } from './TeamFacts'
+import { JoinRoles, RoleSummary } from './RoleChoices'
+import { RespondRole } from './RoleOffers'
 import { WaitButton } from '../waitlist/WaitButton'
 import { FavoriteButton } from '../following/FavoriteButton'
 
@@ -54,6 +56,7 @@ export default function RecruitmentPage({
         {resource.data && !resource.error && (
           <TeamView
             key={resource.data.id}
+            source={resource}
             team={resource.data}
             me={me}
             changed={() => {
@@ -75,6 +78,7 @@ export default function RecruitmentPage({
 }
 
 function TeamView({
+  source,
   team,
   me,
   startContacts,
@@ -82,6 +86,7 @@ function TeamView({
   success,
 }: {
   team: Recruitment
+  source: ReturnType<typeof useResource<Recruitment>>
   me?: Me
   startContacts: boolean
   changed: () => void
@@ -124,18 +129,38 @@ function TeamView({
           {active ? (
             <>
               <TeamFacts team={team} confirmed={team.confirmed_count} showIcons />
+              <RoleSummary team={team} skills />
+              {team.role_offer && (
+                <RespondRole
+                  source={source}
+                  key={team.role_offer.id}
+                  team={team}
+                  offer={team.role_offer}
+                  reload={changed}
+                />
+              )}
               {team.time_type === 'WEEKLY' && (
                 <details>
                   <summary>查看后续 {team.sessions?.length || 0} 场 · 北京时间</summary>
                   {team.sessions?.map((slot) => (
-                    <p key={slot.start_at}>{slotLabel(slot, true)}</p>
+                    <p key={slot.start_at}>
+                      {slotLabel(slot, true)}
+                      {slot.location && ' · ' + slot.location}
+                    </p>
                   ))}
                 </details>
               )}
               {member && (
-                <Link className="button" to={'/me/calendar?team_id=' + team.id}>
+                <Link
+                  className="button"
+                  to={
+                    team.contact_mode === 'IN_APP' && team.sessions?.[0]?.id
+                      ? '/me/calendar?focus=' + team.sessions[0].id
+                      : '/me/calendar?team_id=' + team.id
+                  }
+                >
                   <Icon name="calendar" size={17} />
-                  队伍日程
+                  {team.contact_mode === 'IN_APP' && team.sessions?.length ? '查看下次安排' : '队伍日程'}
                 </Link>
               )}
               {team.reserved_count > 0 && (
@@ -196,12 +221,13 @@ function TeamView({
                     onClick={() =>
                       void action.run(async () => {
                         const conversation = await startConversation(team.id)
+                        if (!conversation.can_send) throw new Error('暂时无法私聊，可查看队伍日程和通知。')
                         navigate('/messages/' + conversation.id)
                       })
                     }
                   >
                     <Icon name="message" size={17} />
-                    私聊发起人
+                    {member && team.contact_mode === 'IN_APP' ? '联系队长' : '私聊发起人'}
                   </button>
                 )}
                 {cap.can_manage && (
@@ -239,8 +265,15 @@ function TeamView({
                   </Link>
                 )}
                 {pending && (
-                  <Link className="button recruitment-action-wide" to="/me/applications?filter=PENDING">
-                    申请待审核 · 查看或撤回
+                  <Link
+                    className="button recruitment-action-wide"
+                    to={
+                      team.role_offer?.status === 'PENDING'
+                        ? '/me/applications?focus=' + team.role_offer.application_id
+                        : '/me/applications?filter=PENDING'
+                    }
+                  >
+                    {team.role_offer?.status === 'PENDING' ? '查看调剂与原申请' : '申请待审核 · 查看或撤回'}
                   </Link>
                 )}
               </div>
@@ -304,6 +337,8 @@ function TeamView({
                     version: team.version,
                     message,
                     intended_role,
+                    role_id: fields.get('role_id') || undefined,
+                    flexible: fields.has('flexible'),
                     confirm_conflict: fields.has('confirm_conflict'),
                   },
                 )
@@ -312,9 +347,11 @@ function TeamView({
                 setResult(
                   response.status === 'PENDING'
                     ? '申请已提交，等待发起人处理。'
-                    : '已加入队伍，可以查看联系方式。',
+                    : team.contact_mode === 'IN_APP'
+                      ? '已加入队伍，点击「联系队长」发起站内私聊。'
+                      : '已加入队伍，可以查看联系方式。',
                 )
-                if (cap.can_join) {
+                if (cap.can_join && team.contact_mode !== 'IN_APP') {
                   setContactPhase('open')
                   event('contact_opened', team.id)
                 }
@@ -322,9 +359,7 @@ function TeamView({
             }}
           >
             <p>确认活动条件后提交，队伍当前剩余 {team.remaining_count} 个名额。</p>
-            <Field label="意向角色（选填）">
-              <input name="intended_role" maxLength={30} placeholder="例如后卫、设计、自习搭子" />
-            </Field>
+            <JoinRoles team={team} />
             <Field label={cap.can_join ? '加入留言（选填）' : '申请留言（必填）'} required={!cap.can_join}>
               <textarea
                 name="message"

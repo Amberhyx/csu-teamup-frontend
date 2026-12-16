@@ -15,11 +15,21 @@ type ContactList = (Contact & { id: string })[]
 export type ContactPhase = 'open' | 'closing' | 'closed'
 
 export function ContactsPanel({
-  team, changed, phase, setPhase,
+  team,
+  changed,
+  phase,
+  setPhase,
 }: ContactProps & { phase: ContactPhase; setPhase: (phase: ContactPhase) => void }) {
   const open = phase === 'open'
   const path = '/recruitments/' + team.id + '/contacts'
-  const contacts = useResource<ContactList>(phase === 'closed' ? null : path, student, 30000)
+  const internal = team.contact_mode === 'IN_APP'
+  // Details and contacts may refresh in either order. Never pair an older
+  // response with a newer version when the owner starts editing.
+  const contacts = useResource<ContactList>(
+    phase === 'closed' || internal ? null : query(path, { version: team.version }),
+    student,
+    30000,
+  )
   const expanded = open && !contacts.loading
 
   useEffect(() => {
@@ -28,6 +38,18 @@ export function ContactsPanel({
     return () => window.clearTimeout(timer)
   }, [phase, setPhase])
 
+  if (internal)
+    return team.capabilities.can_edit ? (
+      <ContactContent
+        key={'chat-' + team.version}
+        team={team}
+        changed={changed}
+        contacts={contacts}
+        path={path}
+      />
+    ) : (
+      <small>本队仅站内联系</small>
+    )
   return (
     <div className="contacts-disclosure">
       <button
@@ -49,7 +71,7 @@ export function ContactsPanel({
       </button>
       <div id="team-contacts" className="contacts-reveal" inert={!expanded}>
         <div>
-          {phase !== 'closed' && !contacts.loading && (
+          {phase !== 'closed' && (
             <ContactContent team={team} changed={changed} contacts={contacts} path={path} />
           )}
         </div>
@@ -59,9 +81,13 @@ export function ContactsPanel({
 }
 
 function ContactContent({
-  team, changed, contacts, path,
+  team,
+  changed,
+  contacts,
+  path,
 }: ContactProps & { contacts: ReturnType<typeof useResource<ContactList>>; path: string }) {
   const [editing, setEditing] = useState<Contact[]>()
+  const [editVersion, setEditVersion] = useState(team.version)
   const [copied, setCopied] = useState('')
   const [qr, setQr] = useState<Contact>()
   const [uploads, setUploads] = useState(0)
@@ -117,22 +143,29 @@ function ContactContent({
             </div>
           ))}
       <Failure error={action.error} />
-      {!contacts.error && team.capabilities.can_edit && contacts.data && (
+      {!contacts.error && team.capabilities.can_edit && (team.contact_mode === 'IN_APP' || contacts.data) && (
         <button
           className="button"
-          onClick={() =>
+          onClick={() => {
+            action.clear()
+            setEditVersion(team.version)
             setEditing(
               contacts.data?.map(({ type, value, asset_id, note }) => ({ type, value, asset_id, note })) ||
                 [],
             )
-          }
+          }}
         >
-          更新联系入口
+          {team.contact_mode === 'IN_APP' ? '管理联系入口' : '更新联系入口'}
         </button>
       )}
       {editing && (
-        <Modal title="更新联系入口" onClose={() => setEditing(undefined)}>
+        <Modal title="更新联系入口" onClose={() => setEditing(undefined)} closeDisabled={action.busy}>
           <div className="form-grid">
+            {editVersion !== team.version && (
+              <p className="banner" role="alert">
+                队伍信息有更新，请关闭后重新核对联系入口。
+              </p>
+            )}
             <ContactFields
               contacts={editing}
               onChange={setEditing}
@@ -141,12 +174,25 @@ function ContactContent({
             <Failure error={action.error} />
             <button
               className="button primary"
-              disabled={action.busy || uploads > 0 || !validContacts(editing)}
+              disabled={
+                action.busy ||
+                editVersion !== team.version ||
+                uploads > 0 ||
+                (!!editing.length && !validContacts(editing))
+              }
               onClick={() =>
                 void action.run(async () => {
-                  await command(path, { version: team.version, contacts: editing }, 'PUT')
+                  await command(
+                    path,
+                    {
+                      version: editVersion,
+                      contacts: editing,
+                      contact_mode: editing.length ? 'EXTERNAL' : 'IN_APP',
+                    },
+                    'PUT',
+                  )
                   setEditing(undefined)
-                  contacts.reload()
+                  if (editing.length && team.contact_mode !== 'IN_APP') contacts.reload()
                   changed()
                 })
               }

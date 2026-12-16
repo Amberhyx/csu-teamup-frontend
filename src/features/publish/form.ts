@@ -1,6 +1,7 @@
 import type { RecruitInput } from '../../shared/model'
 
 export const blank: RecruitInput = {
+  role_plan: [],
   category: '',
   title: '',
   description: '',

@@ -2,14 +2,22 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { student } from '../../shared/api'
 import { useAction, useCommand, useResource } from '../../shared/hooks'
-import { dateLabel, type TeamSummary } from '../../shared/model'
+import { dateLabel, type TeamSummary, type AdmissionReview } from '../../shared/model'
+import { InvitationTerms } from '../recruitment/AdmissionTerms'
+import { RoleChoice, RoleSummary } from '../recruitment/RoleChoices'
 import { Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
 import { Header, Section } from '../../shared/ui/Layout'
 import { Modal } from '../../shared/ui/Modal'
 import { CardPreview, type PublicCard } from './CardPreview'
 
-type Choice = { team: TeamSummary; expires_at: string; application_id?: string; wait_id?: string }
+type Choice = {
+  team: TeamSummary
+  terms?: AdmissionReview
+  expires_at: string
+  application_id?: string
+  wait_id?: string
+}
 export default function CardDetail() {
   const { id } = useParams()
   const here = useLocation()
@@ -22,6 +30,7 @@ export default function CardDetail() {
   const [modal, setModal] = useState('')
   const available = options.data?.filter((c) => !c.application_id && !c.wait_id)
   const selected = available?.find((c) => c.team.id === team) || (!team ? available?.[0] : undefined)
+  const position = selected?.team.role_availability?.find((r) => r.id === role && r.remaining > 0)
   const action = useAction()
   const command = useCommand()
   return (
@@ -79,7 +88,13 @@ export default function CardDetail() {
               {!!available?.length && (
                 <>
                   <Field label="选择我的招募">
-                    <select value={selected?.team.id || ''} onChange={(e) => setTeam(e.target.value)}>
+                    <select
+                      value={selected?.team.id || ''}
+                      onChange={(e) => {
+                        setTeam(e.target.value)
+                        setRole('')
+                      }}
+                    >
                       {!selected && <option value="">请重新选择</option>}
                       {available.map((c) => (
                         <option key={c.team.id} value={c.team.id}>
@@ -88,15 +103,28 @@ export default function CardDetail() {
                       ))}
                     </select>
                   </Field>
-                  <Field label="邀请角色" required>
-                    <input value={role} maxLength={30} onChange={(e) => setRole(e.target.value)} />
-                  </Field>
+                  {selected?.team.role_availability ? (
+                    <>
+                      <RoleSummary team={selected.team} />
+                      <RoleChoice
+                        team={selected.team}
+                        label="邀请角色"
+                        selected={role}
+                        update={setRole}
+                        availableOnly
+                      />
+                    </>
+                  ) : (
+                    <Field label="邀请角色" required>
+                      <input value={role} maxLength={30} onChange={(e) => setRole(e.target.value)} />
+                    </Field>
+                  )}
                   <Field label="邀请留言">
                     <textarea value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
                   </Field>
                   <button
                     className="button primary"
-                    disabled={!selected || !role.trim()}
+                    disabled={!selected || !role.trim() || (!!selected.team.role_availability && !position)}
                     onClick={() => {
                       action.clear()
                       setModal('invite')
@@ -141,22 +169,33 @@ export default function CardDetail() {
                 <div className="stack">
                   <h3>{selected.team.title}</h3>
                   <p>
-                    邀请 {card.data.nickname} 担任 {role}
+                    邀请 {card.data.nickname} 担任 {position?.name || role}
                   </p>
+                  <RoleSummary team={selected.team} skills />
                   {note && <p>{note}</p>}
+                  {selected.terms && <InvitationTerms terms={selected.terms} team={selected.team} />}
                   <p className="banner">
-                    普通邀请不保留名额，接受时仍有名额才会入队。邀请将于{' '}
-                    {dateLabel(selected.expires_at, true)} 到期。
+                    普通邀请不保留名额，接受时仍有名额才会入队。
+                    <br />
+                    邀请有效至 {dateLabel(selected.expires_at, true)}（北京时间）
                   </p>
                   <Failure error={action.error} />
                   <button
                     className="button primary"
-                    disabled={action.busy}
+                    disabled={
+                      action.busy || !selected.terms || (!!selected.team.role_availability && !position)
+                    }
                     onClick={() =>
                       void action.run(async () => {
                         const result = await command<{ id: string }>(
                           '/recruitments/' + selected.team.id + '/invitations',
-                          { user_id: id, role, message: note, version: selected.team.version },
+                          {
+                            user_id: id,
+                            role: position?.name || role,
+                            role_id: position?.id,
+                            message: note,
+                            version: selected.team.version,
+                          },
                         )
                         navigate('/me/invitations?sent=1&focus=' + result.id)
                       })

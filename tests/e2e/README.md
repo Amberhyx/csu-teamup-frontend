@@ -39,8 +39,22 @@ npm run test:e2e:ci
 
 ## 用例索引
 
+单独复跑本轮 P0、P1 功能时，先完成上面的本地构建与环境配置。以下命令使用相同的隔离夹具。
+
+```powershell
+npm run test:e2e -- a1-changes a2-informed a3-location b1-discovery b2-search b2-role-search b3-actions b4-contact b5-roles
+```
+
 | 后缀为 `.spec.mjs` | 覆盖场景 |
 | --- | --- |
+| [A1](a1-changes.spec.mjs) | 扩招、改费、旧预览、拉黑与申请、成员差异通知 |
+| [A2](a2-informed.spec.mjs) | 条件与冲突确认、并发接受、末席争用、权限失效 |
+| [A3](a3-location.spec.mjs) | 单场和后续换馆、请假、批量集合说明、提醒与导出 |
+| [B1](b1-discovery.spec.mjs) | 认证示意、保留条件、跨设备继续搜索 |
+| [B2](b2-search.spec.mjs) · [竞赛搜索](b2-role-search.spec.mjs) | 多词、跨场次、冲突、三页排序、旧版订阅、失效条件和结构化角色 |
+| [B3](b3-actions.spec.mjs) | 截止顺序、21 人分页、已读独立、邮件重试、到期与跨设备处理 |
+| [B4](b4-contact.spec.mjs) | 发布默认值、仅站内、旧二维码、转让、私聊与跨设备更新 |
+| [B5](b5-roles.spec.mjs) | 角色缺口、审批和候补竞争、调剂同意、角色变更、注销和历史数据清理 |
 | [01-accounts](01-accounts.spec.mjs) | 从原队找回、双设备、改密、过期验证码 |
 | [04-mail](04-mail.spec.mjs) | 订阅、合并、撤回、临时故障、换绑、免打扰与私聊未读 |
 | [05-chat](05-chat.spec.mjs) | 静音、选择证据、权限、结案清理、双向拉黑、联网后权限复核、离线发件箱与部分失败 |

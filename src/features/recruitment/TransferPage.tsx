@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useParams } from 'react-router'
+import { student } from '../../shared/api'
+import { useDeadlines } from '../../shared/useDeadlines'
 import { useAction, useCommand, useResource } from '../../shared/hooks'
 import { statusNames, type Contact, type Me, validContacts } from '../../shared/model'
 import { Failure, Skeleton } from '../../shared/ui/Feedback'
@@ -10,19 +12,22 @@ import { type Transfer } from './Members'
 
 export function TransferPage({ me }: { me?: Me }) {
   const { id } = useParams()
-  const state = useResource<Transfer>('/transfers/' + id)
+  const state = useResource<Transfer>('/transfers/' + id, student, 15000)
   const [contacts, setContacts] = useState<Contact[]>([{ type: 'WECHAT' }])
   const [uploads, setUploads] = useState(0)
   const action = useAction()
   const command = useCommand()
   const data = state.data
-  const pending = data?.status === 'PENDING'
+  const remaining = useDeadlines(data?.status === 'PENDING' ? [data] : undefined, state)
+  const expired = data?.status === 'PENDING' && remaining(data) <= 0
+  const pending = data?.status === 'PENDING' && !expired && !state.error
   const receiver = data?.to_user === me?.account.id
   const submit = (kind: string) =>
     void action.run(async () => {
       await command('/transfers/' + id + '/' + kind, {
         version: data?.version,
         contacts: kind === 'accept' ? contacts : undefined,
+        contact_mode: kind === 'accept' ? (contacts.length ? 'EXTERNAL' : 'IN_APP') : undefined,
       })
       state.reload()
     })
@@ -35,7 +40,7 @@ export function TransferPage({ me }: { me?: Me }) {
         {state.loading && <Skeleton count={1} />}
         {data && (
           <Section className="stack">
-            <p>当前状态 · {statusNames[data.status] || data.status}</p>
+            <p>当前状态 · {expired ? '已截止' : statusNames[data.status] || data.status}</p>
             <p>
               邀请有效期至 <When date={data.expires_at} />
             </p>
@@ -49,7 +54,7 @@ export function TransferPage({ me }: { me?: Me }) {
                 <div className="inline wrap">
                   <button
                     className="button primary"
-                    disabled={action.busy || uploads > 0 || !validContacts(contacts)}
+                    disabled={action.busy || uploads > 0 || (!!contacts.length && !validContacts(contacts))}
                     onClick={() => submit('accept')}
                   >
                     接收并更新联系入口

@@ -18,7 +18,7 @@ const options = [
   ['starts', '活动即将开始'],
 ] as const
 
-type Preferences = Record<(typeof options)[number][0] | 'quiet', boolean> & { from: string; until: string }
+export type Preferences = Record<(typeof options)[number][0] | 'quiet', boolean> & { from: string; until: string }
 const path = '/me/notification-preferences'
 
 export function NotificationSettings({ email }: { email?: string }) {

@@ -146,6 +146,13 @@ export const test = base.extend({
           ...overrides,
         })
       await use({
+        assetStatus: async (user, id) => {
+          await api(user, '/me')
+          const response = await request.get('/api/v1/assets/' + id + '/content', {
+            headers: { Authorization: 'Bearer ' + tokens.get(user) },
+          })
+          return response.status()
+        },
         upload: async (user, buffer, purpose = 'RECRUITMENT') => {
           await api(user, '/me')
           const response = await request.post('/api/v1/assets?purpose=' + purpose, {

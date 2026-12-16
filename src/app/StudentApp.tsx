@@ -118,7 +118,7 @@ export function StudentApp() {
         unread.reload()
         chatUnread.reload()
     }
-    const pending = me.data ? me.data.pending_applications + me.data.pending_transfers + me.data.pending_invitations + me.data.pending_waitlist : undefined
+    const pending = me.data?.pending_total
     const badge = (unread.data?.count || 0) + (chatUnread.unread?.messages || 0)
 
     return (

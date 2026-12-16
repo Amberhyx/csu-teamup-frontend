@@ -4,12 +4,13 @@ import {
   feeNames,
   timeLabel,
   type RecruitInput,
+  type Slot,
   visibilityNames,
 } from '../../shared/model'
 import { useCategoryName } from '../../shared/categories'
 import { Icon } from '../../shared/ui/Icon'
 
-type Facts = Omit<RecruitInput, 'contacts'>
+type Facts = Omit<RecruitInput, 'contacts'> & { sessions?: Slot[] }
 export function TeamFacts({
   team,
   confirmed,
@@ -20,10 +21,16 @@ export function TeamFacts({
   showIcons?: boolean
 }) {
   const name = useCategoryName(team.category)
-  const extra = extraFacts(team)
+  const extra = extraFacts(team).filter(
+    ({ key }) => !team.role_plan?.length || (key !== 'role' && key !== 'skills'),
+  )
   const facts = [
     ['活动时间', timeLabel(team), 'calendar'],
-    ['活动地点', team.location || (team.location_type === 'ONLINE' ? '线上' : ''), 'pin'],
+    [
+      '活动地点',
+      team.sessions?.[0]?.location || team.location || (team.location_type === 'ONLINE' ? '线上' : ''),
+      'pin',
+    ],
     ['招募截止', dateLabel(team.deadline), 'clock'],
     ['队伍人数', confirmed + ' / ' + team.capacity + ' 人', 'users'],
     ['加入方式', team.join_mode === 'DIRECT' ? '直接加入' : '申请审核', 'shield'],
@@ -37,13 +44,11 @@ export function TeamFacts({
   return (
     <div className="stack">
       <div className="inline wrap">
-        {[name, visibilityNames[team.visibility], ...(team.tags || [])]
-          .filter(Boolean)
-          .map((tag, index) => (
-            <span className={'badge ' + (index === 0 ? 'blue' : '')} key={index}>
-              {tag}
-            </span>
-          ))}
+        {[name, visibilityNames[team.visibility], ...(team.tags || [])].filter(Boolean).map((tag, index) => (
+          <span className={'badge ' + (index === 0 ? 'blue' : '')} key={index}>
+            {tag}
+          </span>
+        ))}
       </div>
       {extra.length > 0 && (
         <dl className="team-requirements">
