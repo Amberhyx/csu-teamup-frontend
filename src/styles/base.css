@@ -292,6 +292,15 @@ button.danger {
   color: var(--red);
   background: #fbeef0;
 }
+.button.warn,
+button.warn {
+  color: var(--orange);
+  background: #fff1dd;
+}
+.button.warn:hover,
+button.warn:hover {
+  background: #ffe4bd;
+}
 .link-button,
 .icon-button {
   background: none;

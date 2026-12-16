@@ -8,9 +8,8 @@ import { Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
 import { Header, Section } from '../../shared/ui/Layout'
 import { Modal } from '../../shared/ui/Modal'
-import { CardPreview, type CardFields } from './CardPreview'
+import { CardPreview, type CardFields, type SavedCard } from './CardPreview'
 
-type SavedCard = CardFields & { version: number; scope: string; enabled: boolean; expires_at?: string }
 const path = '/me/card'
 const split = (text: string) =>
   Array.from(
@@ -31,7 +30,7 @@ export default function MyCard({ me }: { me?: Me }) {
         back="/me"
         right={
           <Link to="/?view=cards" className="link-button">
-            找队友
+            找搭子
           </Link>
         }
       />

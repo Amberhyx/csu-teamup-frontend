@@ -56,7 +56,7 @@ export default function Invitations({ reload }: { reload: () => void }) {
         back="/messages"
         right={
           <Link className="link-button" to="/?view=cards">
-            找队友
+            找搭子
           </Link>
         }
       />
@@ -81,10 +81,10 @@ export default function Invitations({ reload }: { reload: () => void }) {
         {list.data?.length === 0 && (
           <Empty
             title="暂无组队邀请"
-            text={sent ? '从「发现 → 找队友」发出邀请。' : '可主动开启名片，让队长找到你。'}
+            text={sent ? '从「发现 → 找搭子」发出邀请。' : '可主动开启名片，让队长找到你。'}
             action={
               <Link className="button" to={sent ? '/?view=cards' : '/me/card'}>
-                {sent ? '找队友' : '我的名片'}
+                {sent ? '找搭子' : '我的名片'}
               </Link>
             }
           />

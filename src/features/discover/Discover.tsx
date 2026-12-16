@@ -18,14 +18,10 @@ import { locateCity } from './location'
 const filters = ['time', 'location_type', 'join_mode', 'include_full']
 const FindCards = lazy(() => import('../cards/FindCards'))
 const Subscribe = lazy(() => import('../following/Subscribe'))
-const quickFilters = [
-  ['time', 'today', '今天'],
-  ['time', 'week', '未来一周'],
-  ['location_type', 'ONLINE', '线上'],
-  ['join_mode', 'DIRECT', '直接加入'],
-]
 const moreLabels: Record<string, string> = {
-  recurring: '周期或待协商', OFFLINE: '线下', APPLICATION: '申请审核', true: '含已招满',
+  today: '今天', week: '未来一周', recurring: '周期或待协商',
+  ONLINE: '线上', OFFLINE: '线下',
+  DIRECT: '直接加入', APPLICATION: '申请审核', true: '含已招满',
 }
 
 export default function Discover({
@@ -44,6 +40,7 @@ export default function Discover({
   const navigate=useNavigate()
   const params = active ? current : new URLSearchParams(savedSearch)
   const [panel, setPanel] = useState<'location' | 'filter'>()
+  const [tags, setTags] = useState<string[]>([])
   const [locatedCity, setLocatedCity] = useState<Entry | null>()
   const identity = me?.verification.verified ? me.verification.identity : undefined
   const requestedScope = params.get('scope')
@@ -53,6 +50,7 @@ export default function Discover({
   const category = params.get('category') || ''
   const cards = params.get('view') === 'cards'
   const keyword = params.get('q') || ''
+  const activeTag = params.get('tag') || ''
   const signedIn = Boolean(useSession())
   const school = useEntries(identity && (panel === 'location' || requestedScope === 'school') ? '/schools' : null)
   const campus = useResource<Entry[]>(identity ? '/schools/' + identity.school_id + '/campuses' : null)
@@ -70,7 +68,7 @@ export default function Discover({
   const locationLabel = scope === 'school' ? campusInfo?.name || schoolInfo?.name || '本校'
     : scope === 'city' ? cityInfo?.name || '本市' : preferredCity ? preferredCity.name + '优先' : '全部地区'
   const activeFilters = filters.filter((key) => params.has(key))
-  const filtered = Boolean(category || keyword || activeFilters.length)
+  const filtered = Boolean(category || keyword || activeTag || activeFilters.length)
   const showAll = () => update({ scope: 'all', campus_id: '', school_id: '', city_id: '' })
   const choices = categoryOrder.flatMap((code) =>
     (categories.data || []).filter((item) => item.code === code && item.enabled),
@@ -158,7 +156,7 @@ export default function Discover({
           </form>
         </div>}
         <Segments className="discover-modes" label="发现方式" value={cards ? 'cards' : ''}
-          options={[[ '', '找队伍' ],[ 'cards', '找队友' ]]} onChange={view=>update({view})} />
+          options={[[ '', '找队伍' ],[ 'cards', '找搭子' ]]} onChange={view=>update({view})} />
         {!cards && <Segments
           className="categories"
           options={[['', '全部'], ...choices.map((item): [string, React.ReactNode] => [
@@ -174,10 +172,11 @@ export default function Discover({
         <FindCards me={me} params={params} update={update} />
       </Suspense> : <main className="page tab-page">
         <div className="browse-filters">
-          <div className="quick-filters" role="group" aria-label="快捷筛选">
-            {quickFilters.map(([key, value, label]) => (
-              <button key={value} type="button" aria-pressed={params.get(key) === value}
-                onClick={() => update({ [key]: params.get(key) === value ? '' : value })}>{label}</button>
+          <div className="quick-filters" role="group" aria-label="标签筛选">
+            <button type="button" aria-pressed={!activeTag} onClick={() => update({ tag: '' })}>全部</button>
+            {tags.map((tag) => (
+              <button key={tag} type="button" aria-pressed={activeTag === tag}
+                onClick={() => update({ tag: activeTag === tag ? '' : tag })}>{tag}</button>
             ))}
             {activeFilters.map((key) => {
               const label = moreLabels[params.get(key) || '']
@@ -206,8 +205,10 @@ export default function Discover({
           scope={scope}
           filtered={filtered}
           keyword={keyword}
+          tag={activeTag}
+          onTags={setTags}
           showAll={showAll}
-          clear={() => update({ q: '', category: '', ...Object.fromEntries(filters.map((key) => [key, ''])) })}
+          clear={() => update({ q: '', category: '', tag: '', ...Object.fromEntries(filters.map((key) => [key, ''])) })}
         />}
         {active&&signedIn&&me&&!scopeUnavailable&&params.get('subscribe')==='1'&&
           <Suspense fallback={null}><Subscribe path={feedPath} entry={entry} me={me} onClose={()=>update({subscribe:''})}/></Suspense>}

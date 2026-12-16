@@ -15,6 +15,7 @@ export type CardFields = {
   grade: string
 }
 export type PublicCard = CardFields & { user_id: string; nickname: string; school: string; avatar: boolean }
+export type SavedCard = CardFields & { version: number; scope: string; enabled: boolean; expires_at?: string }
 
 export function CardPreview({
   card,
@@ -51,20 +52,24 @@ export function CardPreview({
           <small>{verified ? card.school + ' · 已认证' : '未认证 · 仅自己可见'}</small>
         </div>
       </div>
-      <div className="inline wrap">
-        {card.categories?.map((code) => (
-          <span key={code} className="badge">
-            {categories.find((c) => c.code === code)?.name || code}
-          </span>
-        ))}
-        {card.hours > 0 && <small>每周 {card.hours} 小时</small>}
-      </div>
-      {(card.project || card.role) && (
-        <strong>{[card.project, card.role].filter(Boolean).join(' · ')}</strong>
+      {(card.categories?.length || card.hours > 0) && (
+        <div className="inline wrap">
+          {card.categories?.map((code) => (
+            <span key={code} className="badge">
+              {categories.find((c) => c.code === code)?.name || code}
+            </span>
+          ))}
+          {card.hours > 0 && <small>每周 {card.hours} 小时</small>}
+        </div>
       )}
-      {!!card.skills?.length && <p>{card.skills.join(' / ')}</p>}
-      {card.goal && <p>目标为{card.goal}</p>}
-      {!compact && card.intro && <p>{card.intro}</p>}
+      <div className="card-body">
+        {(card.project || card.role) && (
+          <strong>{[card.project, card.role].filter(Boolean).join(' · ')}</strong>
+        )}
+        {!!card.skills?.length && <p>{card.skills.join(' / ')}</p>}
+        {card.goal && <p>目标为{card.goal}</p>}
+        {!compact && card.intro && <p>{card.intro}</p>}
+      </div>
       {(card.college || card.grade) && (
         <small>自填 · {[card.college, card.grade].filter(Boolean).join(' · ')}</small>
       )}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { student, event } from '../../shared/api'
 import { Failure, Skeleton } from '../../shared/ui/Feedback'
@@ -14,6 +14,8 @@ type FeedProps = {
   scope: string
   keyword: string
   filtered: boolean
+  tag: string
+  onTags: (tags: string[]) => void
   clear: () => void
   showAll: () => void
 }
@@ -24,6 +26,8 @@ export function DiscoverFeed({
   scope,
   keyword,
   filtered,
+  tag,
+  onTags,
   clear,
   showAll,
   onSubscribe,
@@ -76,7 +80,18 @@ export function DiscoverFeed({
     }
   }, [active, load])
 
-  const entry = data?.items.length ? 'RESULTS' : 'EMPTY'
+  const tags = useMemo(() => {
+    const list: string[] = []
+    for (const item of data?.items || []) {
+      for (const value of item.tags || []) if (!list.includes(value)) list.push(value)
+    }
+    return list
+  }, [data])
+  useEffect(() => {
+    onTags(tags)
+  }, [onTags, tags])
+  const visible = data ? (tag ? data.items.filter((item) => (item.tags || []).includes(tag)) : data.items) : undefined
+  const entry = visible?.length ? 'RESULTS' : 'EMPTY'
   const subscribeRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const node = subscribeRef.current
@@ -102,7 +117,9 @@ export function DiscoverFeed({
       订阅此类招募
     </button>
   )
-  const emptyTitle = keyword
+  const emptyTitle = tag
+    ? '没有找到「' + tag + '」相关的招募'
+    : keyword
     ? '没有找到“' + keyword + '”相关的招募'
     : filtered
       ? '暂时没有符合条件的招募'
@@ -114,7 +131,7 @@ export function DiscoverFeed({
     <div className="discover-feed">
       <div className="feed-heading spread">
         <h2>{scoped ? (scope === 'school' ? '本校招募' : '同城招募') : '最新招募'}</h2>
-        {!!data?.items.length && subscribe}
+        {!!visible?.length && subscribe}
         <button
           className="link-button refresh-feed"
           type="button"
@@ -131,7 +148,7 @@ export function DiscoverFeed({
           <Skeleton />
         </div>
       )}
-      {data && !data.items.length && !error && !busy && (
+      {data && !visible?.length && !error && !busy && !data.next_cursor && (
         <div className="feed-empty" role="status">
           <CampusScene />
           <h2>{emptyTitle}</h2>
@@ -161,7 +178,7 @@ export function DiscoverFeed({
       )}
       {data && (
         <div className="stack discover-feed-results" aria-busy={busy}>
-          {data.items.map((team) => (
+          {visible?.map((team) => (
             <TeamCard key={team.id} team={team} />
           ))}
           {data.next_cursor && (

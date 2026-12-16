@@ -9,17 +9,172 @@
   width: min(100%, 270px);
   justify-self: start;
 }
+.app-shell .discover-modes button {
+  font-size: 1.04rem;
+}
 .app-shell .card-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr));
   gap: 14px;
 }
+.cards-head {
+  margin: 10px 1px 0;
+}
+.cards-head p {
+  font-size: .93rem;
+  line-height: 1.5;
+}
+.cards-head .button {
+  flex-shrink: 0;
+  padding-inline: 14px;
+  font-size: .92rem;
+}
 .app-shell .card-preview { overflow-wrap: anywhere; align-content: start; }
 .app-shell .card-list .panel:hover { border-color: var(--blue); }
+.app-shell .card-open {
+  width: 100%;
+  min-height: 40px;
+  gap: 2px;
+  font-size: .92rem;
+}
+.app-shell .card-item {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.app-shell .card-preview .card-body {
+  display: grid;
+  gap: 0;
+}
+.app-shell .card-body p + p {
+  margin-top: 0;
+}
+.app-shell .card-list .panel:hover .card-open {
+  background: #d9ebe2;
+}
 .app-shell .card-filters {
   display: grid;
   gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+.app-shell .card-filters > .field {
+  margin: 0;
+}
+.card-filter-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.card-filter-actions .link-button {
+  padding-inline: 6px;
+}
+.card-filter-actions .button,
+.card-filter-actions .link-button {
+  font-size: .9rem;
+}
+.cards-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.cards-results {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.cards-side {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  border: 1px solid var(--line);
+}
+.cards-side.is-off {
+  border-style: dashed;
+  background: var(--quiet);
+  color: var(--muted);
+}
+.cards-side.is-off .cards-side-summary {
+  opacity: .66;
+}
+.cards-side-info > h2 {
+  font-size: 1rem;
+}
+.cards-side-summary {
+  display: grid;
+  gap: 5px;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.cards-side-tags {
+  gap: 5px;
+}
+.cards-side-summary strong {
+  font-size: .95rem;
+  line-height: 1.45;
+  font-weight: 650;
+}
+.cards-side-summary p {
+  font-size: .88rem;
+  line-height: 1.5;
+}
+.cards-side-summary small {
+  font-size: .8rem;
+  line-height: 1.5;
+}
+.cards-side-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.cards-side-actions .button {
+  padding-inline: 10px;
+  font-size: .92rem;
+  white-space: nowrap;
+}
+.cards-side > .failure {
+  grid-column: 1 / -1;
+}
+@media (min-width: 900px) {
+  .app-shell .card-filters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px 14px;
+  }
+  .cards-layout.has-side .cards-side {
+    grid-template-columns: minmax(0, 1fr) 170px;
+    align-items: center;
+    gap: 12px 24px;
+  }
+  .cards-layout.has-side .cards-side-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 1280px) {
+  .cards-layout.has-side {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    align-items: stretch;
+  }
+  .cards-layout.has-side > .card-filter-panel {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .cards-layout.has-side > .cards-side {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .cards-layout.has-side > .cards-side .cards-side-actions {
+    margin-top: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cards-layout.has-side > .cards-results {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
 }
 .mobile-brand {
   display: flex;
@@ -115,6 +270,7 @@
 }
 .browse-filters {
   justify-content: space-between;
+  align-items: flex-start;
   margin: 12px 0 2px;
   gap: 8px;
 }
@@ -229,7 +385,6 @@
     font-size: .98rem;
     padding-inline: clamp(9px, 1.55vw, 26px);
   }
-  .categories button:first-child { padding-left: 8px; }
   .quick-filters { gap: 10px; }
   .quick-filters button { padding-inline: 16px; font-size: .92rem; }
   .browse-filters { margin-block: 15px 12px; }
