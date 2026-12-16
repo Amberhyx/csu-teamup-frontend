@@ -3,13 +3,14 @@ import { useNavigate } from 'react-router'
 import { student } from '../../shared/api'
 import { useAction } from '../../shared/hooks'
 import { Failure } from '../../shared/ui/Feedback'
+import { Field } from '../../shared/ui/Field'
 import { Header, Section } from '../../shared/ui/Layout'
 import { Modal } from '../../shared/ui/Modal'
 import { ChallengeFields } from './AuthFields'
 import { PasswordDialog } from './PasswordDialog'
 import { NotificationSettings } from './NotificationSettings'
 import { ChatSettings } from './ChatSettings'
-import { blankProof, type Channel, validProof } from './validation'
+import { blankProof, type Channel, validContact, validProof } from './validation'
 
 export function Settings({
   username,
@@ -31,10 +32,8 @@ export function Settings({
   const [confirmed, setConfirmed] = useState(false)
   const action = useAction()
   const deletionChannel: Channel = phone ? 'phone' : 'email'
-  const flowChannel: Channel =
-    flow === 'bind-email' || flow === 'change-email' || (flow === 'deletion' && deletionChannel === 'email')
-      ? 'email'
-      : 'phone'
+  const phoneFlow = flow === 'bind-phone' || flow === 'change'
+  const flowChannel: Channel = flow === 'deletion' ? deletionChannel : 'email'
   const title =
     flow === 'bind-phone'
       ? '绑定手机号'
@@ -129,33 +128,27 @@ export function Settings({
         {flow && (
           <Modal title={title} onClose={() => setFlow(undefined)}>
             <div className="form-grid">
-              <ChallengeFields
-                key={flow}
-                channel={flowChannel}
-                purpose={
-                  flow === 'change' || flow === 'change-email'
-                    ? 'change_old'
-                    : flow === 'deletion'
-                      ? 'deletion'
-                      : 'bind'
-                }
-                proof={old}
-                onChange={setOld}
-                label={
-                  flow === 'change'
-                    ? '当前绑定手机号'
-                    : flow === 'change-email'
-                      ? '当前登录邮箱'
-                      : flow === 'deletion' && deletionChannel === 'email'
-                      ? '登录邮箱'
-                      : flow === 'bind-email'
-                        ? '邮箱'
-                        : '手机号'
-                }
-              />
-              {flow === 'change' ? (
-                <ChallengeFields channel="phone" purpose="change_new" proof={next} onChange={setNext} label="新手机号" />
-              ) : null}
+              {phoneFlow ? (
+                <Field label={flow === 'change' ? '新手机号' : '手机号'}>
+                  <input
+                    type="tel"
+                    autoComplete="tel-national"
+                    maxLength={14}
+                    placeholder="请输入手机号"
+                    value={old.contact}
+                    onChange={(e) => setOld({ ...blankProof, contact: e.target.value.trim() })}
+                  />
+                </Field>
+              ) : (
+                <ChallengeFields
+                  key={flow}
+                  channel={flowChannel}
+                  purpose={flow === 'change-email' ? 'change_old' : flow === 'deletion' ? 'deletion' : 'bind'}
+                  proof={old}
+                  onChange={setOld}
+                  label={flow === 'change-email' ? '当前登录邮箱' : undefined}
+                />
+              )}
               {flow === 'change-email' ? (
                 <ChallengeFields channel="email" purpose="change_new" proof={next} onChange={setNext} label="新邮箱" />
               ) : null}
@@ -173,12 +166,9 @@ export function Settings({
               <button
                 className={'button ' + (flow === 'deletion' ? 'danger' : 'primary')}
                 disabled={
-                  !validProof(flowChannel, old) ||
-                  (flow === 'change'
-                    ? !validProof('phone', next)
-                    : flow === 'change-email'
-                      ? !validProof('email', next)
-                      : flow === 'deletion' && !confirmed) ||
+                  (phoneFlow ? !validContact('phone', old.contact) : !validProof(flowChannel, old)) ||
+                  (flow === 'change-email' && !validProof('email', next)) ||
+                  (flow === 'deletion' && !confirmed) ||
                   action.busy
                 }
                 onClick={() =>
@@ -195,7 +185,7 @@ export function Settings({
                     if (flow === 'bind-phone') {
                       await student.getJson('/me/phone-bind', {
                         method: 'POST',
-                        body: { phone: old.contact, code: old.code, challenge_id: old.challenge_id },
+                        body: { phone: old.contact },
                       })
                       setFlow(undefined)
                       reload()
@@ -213,21 +203,22 @@ export function Settings({
                       navigate('/login', { replace: true })
                       return
                     }
-                    await student.getJson(
-                      flow === 'change' ? '/me/phone-change' : '/me/deletion-request',
-                      {
+                    if (flow === 'change') {
+                      await student.getJson('/me/phone-change', {
                         method: 'POST',
-                        body:
-                          flow === 'change'
-                            ? {
-                                old: { phone: old.contact, code: old.code, challenge_id: old.challenge_id },
-                                new: { phone: next.contact, code: next.code, challenge_id: next.challenge_id },
-                              }
-                            : deletionChannel === 'email'
-                              ? { email: old.contact, code: old.code, challenge_id: old.challenge_id, confirmed }
-                              : { phone: old.contact, code: old.code, challenge_id: old.challenge_id, confirmed },
-                      },
-                    )
+                        body: { phone: old.contact },
+                      })
+                    } else {
+                      await student.getJson('/me/deletion-request', {
+                        method: 'POST',
+                        body: {
+                          [deletionChannel]: old.contact,
+                          code: old.code,
+                          challenge_id: old.challenge_id,
+                          confirmed,
+                        },
+                      })
+                    }
                     student.set(null)
                     navigate(flow === 'change' ? '/login' : '/', { replace: true })
                   })
