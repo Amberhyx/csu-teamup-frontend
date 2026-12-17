@@ -46,6 +46,8 @@ export const statusNames: Record<string, string> = {
   CANCELLED: '已取消',
   UNVERIFIED: '未认证',
   PENDING: '待处理',
+  RECONFIRM: '等学生确认',
+  ROLE_OFFER: '等本人回应调剂',
   APPROVED: '校园身份已审核',
   REJECTED: '未通过',
   REVOKED: '已撤销',
@@ -107,12 +109,39 @@ export type Me = {
   owned_count: number
   joined_count: number
   pending_applications: number
+  pending_total: number
   pending_transfers: number
   pending_invitations: number
   pending_waitlist: number
 }
 export type Contact = { type: string; value?: string; asset_id?: string; note?: string }
+export type CompetitionRole = {
+  id?: string
+  name: string
+  target: number
+  skills?: string
+  external_count: number
+  owner?: boolean
+}
+export type RoleSeat = CompetitionRole & { id: string; remaining: number; reserved: number; members: number }
+export type RoleOffer = {
+  server_time: string
+  id: string
+  application_id?: string
+  membership_id?: string
+  from_name: string
+  to_id: string
+  to_name: string
+  skills?: string
+  message: string
+  status: string
+  expires_at: string
+  terms_version: number
+  terms?: AdmissionReview
+}
 export type RecruitInput = {
+  role_plan?: CompetitionRole[]
+  contact_mode?: 'EXTERNAL' | 'IN_APP'
   category: string
   title: string
   description: string
@@ -138,6 +167,11 @@ export type RecruitInput = {
   contacts: Contact[]
 }
 export type Recruitment = Omit<RecruitInput, 'contacts'> & {
+  role_offer?: RoleOffer
+  role_availability?: RoleSeat[]
+  match_reasons?: string[]
+  matched_session?: Slot
+  conflicting_count?: number
   sessions?: Slot[]
   favorited: boolean
   id: string
@@ -173,6 +207,8 @@ export type RecruitTemplate = Draft & { name: string }
 export type Draft = { id: string; version: number; updated_at: string; payload: Partial<RecruitInput> }
 export type TeamSummary = Pick<
   Recruitment,
+  | 'role_availability'
+  | 'contact_mode'
   | 'id'
   | 'title'
   | 'status'
@@ -187,7 +223,48 @@ export type TeamSummary = Pick<
   | 'reserved_count'
 >
 
+export type AdmissionImpact = {
+  token: string
+  before: RecruitInput
+  after: RecruitInput
+  critical: boolean
+  applications: number
+  invitations: number
+  waiters: number
+  members: number
+  removed_applications: number
+  removed_invitations: number
+  removed_waiters: number
+  minimum: number
+  priority: number
+  available: number
+  delta: number
+}
+
+export type Arrangement = Pick<
+  RecruitInput, 'fee_type' | 'fee_note' | 'requirements' | 'time_note' | 'time_type' | 'location' | 'location_type' | 'role_plan'
+> & {
+  sessions: (Slot & { id: string; location: string; location_type: string })[]
+  total: number
+}
+
+export type AdmissionReview = Arrangement & {
+  version: number
+  previous?: Arrangement
+  latest_change?: string
+  conflicts?: (Slot & { title: string; other_start: string; other_end: string })[]
+  review_token?: string
+  needs_confirmation: boolean
+  fee_confirmation: boolean
+  unknown_place: boolean
+}
+
 export type Application = {
+  role_id?: string
+  flexible: boolean
+  role_offer?: RoleOffer
+  terms_version: number
+  terms?: AdmissionReview
   wait_request?: string
   can_wait: boolean
   intended_role?: string
@@ -207,8 +284,17 @@ export type Application = {
   created_at: string
   applicant?: Profile
 }
-export type Member = { user_id: string; role: string; profile: Profile; left_at?: string }
+export type Member = { id: string; user_id: string; role: string; role_id?: string; role_offer?: RoleOffer; profile: Profile; left_at?: string }
 export type Notification = {
+  terms_summary?: string
+  due_at?: string
+  server_time?: string
+  held?: boolean
+  action_only?: boolean
+  group_size?: number
+  group_total?: number
+  pending_total?: number
+  place_summary?: string
   id: string
   type: string
   reference_id: string
@@ -292,7 +378,7 @@ export function dateLabel(value?: string | null, full = false) {
   if (!value || value.startsWith('0001-') || Number.isNaN(Date.parse(value))) return ''
   return (full ? fullDateTime : dateTime).format(new Date(value))
 }
-export type Slot = { start_at: string; end_at: string }
+export type Slot = { start_at: string; end_at: string; location?: string; location_type?: string; id?: string }
 export function slotLabel(slot: Slot, full = false) {
   return (
     dateLabel(slot.start_at, full) +

@@ -8,7 +8,7 @@ import { Failure, Skeleton, Empty } from '../../shared/ui/Feedback'
 import { Modal } from '../../shared/ui/Modal'
 import { Pager } from '../../shared/ui/Pager'
 import { FilterSummary, SubscriptionEditor } from './SubscriptionEditor'
-import { type Sub, discoverPath, payload } from './filters'
+import { type Sub, discoverPath, payload, isDate, shanghaiDay } from './filters'
 
 export default function Subscriptions({ me }: { me?: Me }) {
   const [params, setParams] = useSearchParams()
@@ -75,7 +75,13 @@ export default function Subscriptions({ me }: { me?: Me }) {
             <div className="spread">
               <h2>{sub.name}</h2>
               <span className="badge">
-                {sub.needs_update ? '条件需更新' : sub.paused ? '已暂停' : '订阅中'}
+                {sub.needs_update
+                  ? isDate(sub.time) && sub.time < shanghaiDay()
+                    ? '日期已过，请更新'
+                    : '条件需更新'
+                  : sub.paused
+                    ? '已暂停'
+                    : '订阅中'}
               </span>
             </div>
             <FilterSummary filters={sub} campuses={campuses.data} cities={cities.data} />

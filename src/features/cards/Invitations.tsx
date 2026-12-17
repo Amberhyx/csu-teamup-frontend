@@ -1,9 +1,14 @@
+import { MemberLinks } from '../recruitment/MemberLinks'
+import { useDeadlines } from '../../shared/useDeadlines'
 import { useState } from 'react'
-import { Conflicts } from '../calendar/Conflicts'
+import { AdmissionChanges, AdmissionConflicts, InvitationTerms } from '../recruitment/AdmissionTerms'
+import { WaitButton } from '../waitlist/WaitButton'
+import { RoleSummary } from '../recruitment/RoleChoices'
+import { isFull } from '../recruitment/roles'
 import { Link, useSearchParams } from 'react-router'
 import { query, student } from '../../shared/api'
 import { useAction, useResource, useCommand } from '../../shared/hooks'
-import { dateLabel, type TeamSummary } from '../../shared/model'
+import { dateLabel, type TeamSummary, type AdmissionReview } from '../../shared/model'
 import { Failure, Empty, Skeleton } from '../../shared/ui/Feedback'
 import { Header, Section } from '../../shared/ui/Layout'
 import { Modal } from '../../shared/ui/Modal'
@@ -11,15 +16,21 @@ import { Pager } from '../../shared/ui/Pager'
 import { Segments } from '../../shared/ui/Segments'
 
 type Invitation = {
+  role_id?: string
   id: string
   owner_id: string
   user_id: string
   team?: TeamSummary
+  terms?: AdmissionReview
+  can_wait?: boolean
+  can_contact?: boolean
+  next?: { id: string }
   role: string
   message: string
   status: string
   peer?: string
   expires_at: string
+  server_time: string
 }
 const labels: Record<string, string> = {
   PENDING: '待确认',
@@ -42,11 +53,31 @@ export default function Invitations({ reload }: { reload: () => void }) {
   const action = useAction()
   const command = useCommand()
   const [blocking, setBlocking] = useState('')
-  function decide(id: string, operation: string, confirm = false) {
+  const [review, setReview] = useState<{ id: string; token: string }>()
+  const remaining = useDeadlines(
+    list.data?.filter((item) => item.status === 'PENDING'),
+    list,
+  )
+  function decide(id: string, operation: string, terms?: AdmissionReview) {
     void action.run(async () => {
-      await command('/invitations/' + id + '/' + operation, { confirm_conflict: confirm })
-      list.reload()
-      reload()
+      try {
+        await command(
+          '/invitations/' + id + '/' + operation,
+          terms
+            ? {
+                terms_version: terms.version,
+                review_token: terms.review_token,
+                confirm_terms: terms.needs_confirmation,
+                confirm_fee: terms.fee_confirmation,
+                confirm_conflict: !!terms.conflicts?.length,
+              }
+            : {},
+        )
+        setReview(undefined)
+        reload()
+      } finally {
+        list.reload()
+      }
     })
   }
   return (
@@ -76,6 +107,7 @@ export default function Invitations({ reload }: { reload: () => void }) {
           </button>
         )}
         <Failure error={list.error} retry={list.reload} />
+        {list.error && <p role="alert">暂时无法核对，重试</p>}
         {!blocking && <Failure error={action.error} retry={list.reload} />}
         {list.loading && <Skeleton />}
         {list.data?.length === 0 && (
@@ -91,15 +123,22 @@ export default function Invitations({ reload }: { reload: () => void }) {
         )}
         {list.data?.map((item) => {
           const team = item.team
-          const pending = item.status === 'PENDING'
+          const expired = item.status === 'PENDING' && remaining(item) <= 0
+          const pending = item.status === 'PENDING' && !expired
           const paused = team?.status === 'PAUSED'
           const full = team?.status === 'FULL'
+          const roleUnavailable =
+            team && ((!!item.role_id && !team.role_availability) || isFull(team, item.role_id))
+          const currentRole = team?.role_availability?.find((r) => r.id === item.role_id)
           const canAct = team && pending
+          const terms = item.terms
+          const checking = review?.id === item.id
+          const unavailable = !!list.error || !terms || !terms.review_token
           return (
             <Section className="stack" key={item.id}>
               <div className="spread">
                 <h2>{team?.title || '组队邀请'}</h2>
-                <span className="badge">{labels[item.status]}</span>
+                <span className="badge">{expired ? '已截止' : labels[item.status]}</span>
               </div>
               {item.peer && (
                 <p>
@@ -107,33 +146,78 @@ export default function Invitations({ reload }: { reload: () => void }) {
                 </p>
               )}
               {item.message && <p>{item.message}</p>}
+              {team && <RoleSummary team={team} skills />}
+              {currentRole && currentRole.name !== item.role && (
+                <strong>当前邀请岗位 · {currentRole.name}</strong>
+              )}
+              {roleUnavailable && pending && (
+                <p className="banner">邀请岗位已齐或已调整。可结束邀请后打开招募，按当前条件改报。</p>
+              )}
               {canAct && (
                 <>
-                  <small>有效期至 {dateLabel(item.expires_at, true)} · 普通邀请不保留名额</small>
+                  {terms && (
+                    <>
+                      {terms.previous && (
+                        <details>
+                          <summary>条件已更新</summary>
+                          <AdmissionChanges terms={terms} />
+                        </details>
+                      )}
+                      <InvitationTerms team={team} terms={terms} />
+                      {!sent && !checking && <AdmissionConflicts terms={terms} />}
+                    </>
+                  )}
+                  <small>邀请有效至 {dateLabel(item.expires_at, true)}（北京时间）</small>
                   {paused && <p className="banner">招募已暂停，恢复招募后可在原有效期内处理。</p>}
                   {full && <p className="banner">名额已满，确认时将再次检查是否有空位。</p>}
+                  {!sent && unavailable && (
+                    <button className="button" onClick={list.reload}>
+                      暂时无法核对，重试
+                    </button>
+                  )}
                 </>
               )}
+              {!sent && item.status === 'FULL' && <p className="banner">名额已满，未加入</p>}
+              {!sent && item.status === 'ACCEPTED' && team && !item.next && <p>安排待定</p>}
               <div className="inline wrap">
                 {canAct && !sent && (
                   <>
-                    <Conflicts team={team.id}>
-                      {(ready, confirm) => (
-                        <button
-                          className="button primary"
-                          disabled={action.busy || paused || !ready}
-                          onClick={() => decide(item.id, 'accept', confirm)}
-                        >
-                          接受并加入
-                        </button>
-                      )}
-                    </Conflicts>
+                    <button
+                      className="button primary"
+                      disabled={action.busy || paused || unavailable || roleUnavailable}
+                      onClick={() => {
+                        if (!terms?.review_token) return
+                        action.clear()
+                        if (terms.needs_confirmation) setReview({ id: item.id, token: terms.review_token })
+                        else decide(item.id, 'accept', terms)
+                      }}
+                    >
+                      {terms?.needs_confirmation ? '查看并确认加入' : '接受并加入'}
+                    </button>
+                    {checking && terms && (
+                      <ReviewModal
+                        key={terms.review_token}
+                        item={item}
+                        terms={terms}
+                        team={team}
+                        changed={review?.token !== terms.review_token}
+                        busy={action.busy}
+                        disabled={unavailable || paused || !!roleUnavailable}
+                        close={() => {
+                          setReview(undefined)
+                          action.clear()
+                        }}
+                        error={action.error}
+                        retry={list.reload}
+                        submit={() => decide(item.id, 'accept', terms)}
+                      />
+                    )}
                     <button
                       className="button"
                       disabled={action.busy}
                       onClick={() => decide(item.id, 'decline')}
                     >
-                      拒绝
+                      {roleUnavailable ? '结束邀请' : '拒绝'}
                     </button>
                   </>
                 )}
@@ -146,13 +230,25 @@ export default function Invitations({ reload }: { reload: () => void }) {
                     撤回邀请
                   </button>
                 )}
+                {team && item.can_wait && !sent && (
+                  <WaitButton label="申请候补" team={team} role={item.role} reload={reload} />
+                )}
+                {!sent && item.status === 'ACCEPTED' && team?.contact_mode === 'IN_APP' && (
+                  <MemberLinks id={team.id} />
+                )}
+                {item.next && team?.contact_mode !== 'IN_APP' && (
+                  <Link className="button" to={'/me/calendar?focus=' + item.next.id}>
+                    下次安排
+                  </Link>
+                )}
+                {item.can_contact && team && team.contact_mode !== 'IN_APP' && (
+                  <Link className="button" to={'/recruitments/' + team.id + '?show=contacts'}>
+                    联系队伍
+                  </Link>
+                )}
                 {team && (
                   <Link className="link-button accent" to={'/recruitments/' + team.id}>
-                    {item.status === 'ACCEPTED'
-                      ? '进入队伍'
-                      : item.status === 'FULL' && !sent
-                        ? '前往查看候补'
-                        : '查看招募'}
+                    {item.status === 'ACCEPTED' ? '进入队伍' : '查看招募'}
                   </Link>
                 )}
                 {canAct && !sent && (
@@ -199,5 +295,75 @@ export default function Invitations({ reload }: { reload: () => void }) {
         )}
       </main>
     </>
+  )
+}
+
+function ReviewModal({
+  terms,
+  team,
+  item,
+  changed,
+  close,
+  submit,
+  error,
+  retry,
+  busy,
+  disabled,
+}: {
+  terms: AdmissionReview
+  team: TeamSummary
+  item: Invitation
+  changed: boolean
+  close: () => void
+  submit: () => void
+  error?: Error
+  retry: () => void
+  busy: boolean
+  disabled: boolean
+}) {
+  const [agreed, setAgreed] = useState(false)
+  const tentative = !terms.sessions.length || terms.unknown_place
+  return (
+    <Modal title="确认入队安排" closeDisabled={busy} onClose={close}>
+      <div className="stack">
+        <h3>
+          {team.title} · {team.role_availability?.find((r) => r.id === item.role_id)?.name || item.role}
+        </h3>
+        <RoleSummary team={team} skills />
+        {changed && (
+          <p className="banner" role="status">
+            条件或日程已更新，请重新阅读并确认。
+          </p>
+        )}
+        <InvitationTerms terms={terms} team={team} />
+        <small>邀请有效至 {dateLabel(item.expires_at, true)}（北京时间）</small>
+        <AdmissionChanges terms={terms} />
+        <AdmissionConflicts terms={terms} />
+        {(terms.fee_confirmation || !!terms.conflicts?.length) && (
+          <label className="inline">
+            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+            {terms.fee_confirmation ? '我已了解费用和安排' : '已了解冲突，仍要继续'}
+          </label>
+        )}
+        {disabled && (
+          <button className="button" onClick={retry}>
+            {team.status === 'PAUSED' ? '招募暂停，恢复后再试' : '暂时无法核对，重试'}
+          </button>
+        )}
+        {!changed && <Failure error={error} retry={retry} />}
+        <div className="inline wrap">
+          <button className="button" onClick={close} disabled={busy}>
+            返回
+          </button>
+          <button
+            className="button primary"
+            disabled={busy || disabled || ((terms.fee_confirmation || !!terms.conflicts?.length) && !agreed)}
+            onClick={submit}
+          >
+            {tentative && !terms.fee_confirmation && !terms.previous ? '接受待定安排并加入' : '确认并加入'}
+          </button>
+        </div>
+      </div>
+    </Modal>
   )
 }

@@ -7,6 +7,7 @@ type Tokens = {
 }
 
 export class ApiError extends Error {
+  preview?: unknown
   status: number
   code: string
   retryAfter: number
@@ -103,7 +104,7 @@ function createApi(namespace: string, storageKey: string) {
 
   async function fail(response: Response, path: string): Promise<never> {
     const result = await response.json().catch(() => ({}))
-    throw new ApiError(
+    const error = new ApiError(
       response.status,
       typeof result?.code === 'string' ? result.code : '',
       Number(response.headers.get('Retry-After')) || 0,
@@ -111,6 +112,8 @@ function createApi(namespace: string, storageKey: string) {
       path,
       namespace.startsWith('/admin/'),
     )
+    error.preview = result?.preview
+    throw error
   }
 
   function refresh(previous: Tokens | null) {

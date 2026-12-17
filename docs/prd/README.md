@@ -1,6 +1,25 @@
 # 麓伴 · 组队功能需求与配套版本
 
-2026 年 12 月 15 日 · 开发基线存档 · 学生端、运营后台与服务端
+2026 年 12 月 16 日 · 学生端、运营后台与服务端
+
+## 本轮组队体验改进
+
+队长扩招时保留原报名，改时间、地点或费用后，申请人有机会重新决定。下列需求与对应的[浏览器用例](../../tests/e2e/README.md)一同存档。涉及同一流程的规则以 12 月 16 日的确认稿为准。
+
+| 优先级 | 需求 | 验收入口 |
+| --- | --- | --- |
+| P0 | [A1 扩招与关键条件变更](prd-a1-recruitment-changes.md) | [编辑、重确认和通知](../../tests/e2e/a1-changes.spec.mjs) |
+| P0 | [A2 接受邀请前确认](prd-a2-informed-invitations.md) | [费用与时间冲突](../../tests/e2e/a2-informed.spec.mjs) |
+| P0 | [A3 按场次调整地点](prd-a3-occurrence-location.md) | [集合说明、请假和日历](../../tests/e2e/a3-location.spec.mjs) |
+| P1 | [B1 认证后继续搜索](prd-b1-discovery-verification.md) | [跨设备返回](../../tests/e2e/b1-discovery.spec.mjs) |
+| P1 | [B2 搜索与订阅](prd-b2-search-subscriptions.md) | [筛选与旧订阅](../../tests/e2e/b2-search.spec.mjs) · [竞赛岗位](../../tests/e2e/b2-role-search.spec.mjs) |
+| P1 | [B3 待办分组与截止顺序](prd-b3-action-inbox.md) | [留位、分组与提醒](../../tests/e2e/b3-actions.spec.mjs) |
+| P1 | [B4 联系方式](prd-b4-contact-choice.md) | [站内私聊、二维码与转让](../../tests/e2e/b4-contact.spec.mjs) |
+| P1 | [B5 竞赛岗位与调剂](prd-b5-competition-roles.md) | [岗位、同意与容量](../../tests/e2e/b5-roles.spec.mjs) |
+
+本地配对后端的完整提交号见 [backend-revision](../../tests/e2e/backend-revision)。新接口及响应字段见配对后端的 `docs/api.md`。历史配对及测试结果仅对应下方注明的日期。
+
+## 2026 年 12 月 15 日开发基线
 
 学生打开分享链接，即使隔天通过校园认证，也能接着申请原来的队伍。队长可以先沟通再审批。多人争取最后一个名额时，只有一人能加入。入队后，每个人都能弄清楚哪天参加、时间是否变化、自己是否已经确认。
 

@@ -1,15 +1,14 @@
 import { useContext, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { event } from '../../shared/api'
-import { type Sub, type Filters, payload } from './filters'
+import { type Sub, type Filters, payload, timeOptions as times, isDate, shanghaiDay } from './filters'
 import { Categories } from '../../shared/categories'
 import { useAction, useCommand, useEntries, useResource } from '../../shared/hooks'
-import { categoryNames, type Entry, type Me } from '../../shared/model'
+import { categoryNames, feeNames, type Entry, type Me } from '../../shared/model'
 import { Failure } from '../../shared/ui/Feedback'
 import { Field } from '../../shared/ui/Field'
 import { Modal } from '../../shared/ui/Modal'
 
-const times: Record<string, string> = { today: '今天', week: '未来一周', recurring: '周期或待协商' }
 export function FilterSummary({
   filters: f,
   campuses,
@@ -26,7 +25,9 @@ export function FilterSummary({
     f.city_id ? cities?.find((c) => c.id === f.city_id)?.name || '指定城市' : '',
     categories.find((c) => c.code === f.category)?.name || categoryNames[f.category] || f.category,
     f.q.trim(),
-    times[f.time],
+    times[f.time] || f.time,
+    f.evening && '晚上',
+    f.fee_type && feeNames[f.fee_type],
     f.location_type === 'ONLINE' ? '线上' : f.location_type === 'OFFLINE' ? '线下' : '',
     f.join_mode === 'DIRECT' ? '直接加入' : f.join_mode === 'APPLICATION' ? '申请审核' : '',
     f.include_full ? '含已招满' : '',
@@ -51,6 +52,9 @@ export function SubscriptionEditor({
 }) {
   const categories = useContext(Categories)
   const [f, set] = useState<Filters>(payload(initial))
+  const [ignoreConflicts, setIgnoreConflicts] = useState(false)
+  const [upgrade, setUpgrade] = useState(false)
+  const legacy = sub?.match_version === 1 && !upgrade
   const [name, setName] = useState(
     sub?.name || (initial.q || categoryNames[initial.category] || '新招募') + '订阅',
   )
@@ -63,6 +67,8 @@ export function SubscriptionEditor({
   const scope = f.school_id ? 'school' : f.city_id ? 'city' : 'all'
   const [chosen, setChosen] = useState(scope)
   const valid =
+    (!initial.hide_conflicts || ignoreConflicts) &&
+    (!isDate(f.time) || f.time >= shanghaiDay()) &&
     Object.values(payload(f)).some(Boolean) &&
     !!name.trim() &&
     (!f.school_id || f.school_id === school) &&
@@ -77,7 +83,14 @@ export function SubscriptionEditor({
           void action.run(async () => {
             const result = await command<Sub>(
               sub ? '/me/subscriptions/' + sub.id : '/me/subscriptions',
-              { ...payload(f), name, version: sub?.version || 0, paused: !!sub?.paused },
+              {
+                ...payload(f),
+                name,
+                version: sub?.version || 0,
+                paused: !!sub?.paused,
+                upgrade,
+                confirm_update: !!sub?.needs_update,
+              },
               sub ? 'PATCH' : 'POST',
             )
             if (entry && !sub && !result.existing) event('subscription_saved', result.id, entry)
@@ -96,6 +109,35 @@ export function SubscriptionEditor({
         }}
       >
         <FilterSummary filters={f} campuses={campus.data} cities={cities.data} />
+        {sub?.needs_update && (
+          <p className="banner">
+            原订阅条件已失效。请核对范围和日期，确认保存后才会继续匹配。
+            {sub.paused && '已暂停的订阅仍需手动恢复。'}
+          </p>
+        )}
+        {initial.hide_conflicts && (
+          <label className="check-label">
+            <input
+              type="checkbox"
+              checked={ignoreConflicts}
+              onChange={(e) => setIgnoreConflicts(e.target.checked)}
+            />
+            订阅不会排除日程冲突，我同意仅订阅其他条件
+          </label>
+        )}
+        {sub?.match_version === 1 && (
+          <label className="check-label">
+            <input
+              type="checkbox"
+              checked={upgrade}
+              onChange={(e) => {
+                setUpgrade(e.target.checked)
+                if (!e.target.checked) set(payload(initial))
+              }}
+            />
+            升级匹配方式，包含公开地点、参与要求和组合关键词
+          </label>
+        )}
         <Field label="订阅名称">
           <input maxLength={40} required value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
@@ -172,15 +214,47 @@ export function SubscriptionEditor({
         </div>
         <div className="columns">
           <Field label="活动时间">
-            <select value={f.time} onChange={(e) => set({ ...f, time: e.target.value })}>
+            <select
+              value={isDate(f.time) ? 'date' : f.time}
+              onChange={(e) => {
+                const time = e.target.value === 'date' ? shanghaiDay() : e.target.value
+                set({ ...f, time, evening: time !== 'undated' && f.evening })
+              }}
+            >
               <option value="">不限</option>
-              {Object.entries(times).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
+              {Object.entries(times)
+                .filter(([key]) => !legacy || ['today', 'week', 'recurring'].includes(key))
+                .map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              {!legacy && <option value="date">指定日期</option>}
             </select>
           </Field>
+          {isDate(f.time) && (
+            <Field label="指定日期">
+              <input
+                type="date"
+                min={shanghaiDay()}
+                required
+                value={f.time}
+                onChange={(e) => set({ ...f, time: e.target.value })}
+              />
+            </Field>
+          )}
+          {!legacy && (
+            <Field label="活动费用">
+              <select value={f.fee_type || ''} onChange={(e) => set({ ...f, fee_type: e.target.value })}>
+                <option value="">不限</option>
+                {Object.entries(feeNames).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
           <Field label="活动地点">
             <select value={f.location_type} onChange={(e) => set({ ...f, location_type: e.target.value })}>
               <option value="">不限</option>
@@ -204,13 +278,25 @@ export function SubscriptionEditor({
           />
           含已招满
         </label>
+        {!legacy && (
+          <label className="check-label">
+            <input
+              type="checkbox"
+              checked={!!f.evening}
+              onChange={(e) => set({ ...f, evening: e.target.checked })}
+              disabled={f.time === 'undated'}
+            />
+            晚上 18:00 起
+          </label>
+        )}
+        {isDate(f.time) && f.time < shanghaiDay() && <small>日期已过，请更新。</small>}
         <small>仅匹配保存后新发布的招募。多个订阅同时命中只提醒一次。</small>
         {f.school_id && f.school_id !== school && (
           <p className="banner">原学校条件不可用，请重新选择地区范围。</p>
         )}
         <Failure error={action.error || campus.error || cities.error} />
         <button className="button primary" disabled={action.busy || !valid}>
-          保存订阅
+          {sub?.needs_update ? '确认并保存订阅' : '保存订阅'}
         </button>
       </form>
     </Modal>

@@ -207,6 +207,15 @@ textarea {
 .notice-title {
   align-items: flex-start;
 }
+.notice-deadline {
+  display: block;
+  margin: 6px 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent, #176448);
+  overflow-wrap: anywhere;
+}
 .notice-title .inline {
   align-items: flex-start;
 }

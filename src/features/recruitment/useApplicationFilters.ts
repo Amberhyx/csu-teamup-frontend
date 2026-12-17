@@ -6,6 +6,8 @@ export function useApplicationFilters() {
   const filter = params.get('filter') || ''
   const offset = Math.max(0, Number(params.get('offset')) || 0)
   const role = params.get('role') || ''
+  const roleID = params.get('role_id') || ''
+  const flexible = params.get('flexible') === '1'
   const held = params.get('held') === '1'
   const sort = params.get('sort') || 'oldest'
   function update(values: Record<string, string>) {
@@ -21,5 +23,5 @@ export function useApplicationFilters() {
   function setOffset(value: number) {
     update({ offset: String(value) })
   }
-  return { focus, filter, offset, role, held, sort, update, setOffset }
+  return { focus, filter, offset, role, roleID, flexible, held, sort, update, setOffset }
 }

@@ -7,6 +7,7 @@ import { Icon } from '../../shared/ui/Icon'
 import { Header, Section } from '../../shared/ui/Layout'
 import { Avatar } from '../../shared/ui/Media'
 import { MenuRow } from '../../shared/ui/MenuRow'
+import { PriorityTasks } from './PriorityTasks'
 import { When } from '../../shared/ui/When'
 
 export function MyHome({ me, error, reload }: { me?: Me; error?: Error; reload: () => void }) {
@@ -90,22 +91,7 @@ export function MyHome({ me, error, reload }: { me?: Me; error?: Error; reload: 
                     </Link>
                   ))}
                 </div>
-                {me.pending_applications + me.pending_transfers + me.pending_invitations + me.pending_waitlist > 0 && (
-                  <Link className="banner spread" to="/messages?filter=pending">
-                    <span className="inline">
-                      <Icon name="user" size={18} />
-                      {[
-                        me.pending_applications ? me.pending_applications + ' 条加入申请待处理' : '',
-                        me.pending_transfers ? me.pending_transfers + ' 条转让待处理' : '',
-                        me.pending_invitations ? me.pending_invitations + ' 条邀请待处理' : '',
-                        me.pending_waitlist ? me.pending_waitlist + ' 条候补待处理' : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                    <Icon name="chevron" size={16} />
-                  </Link>
-                )}
+                <PriorityTasks />
               </>
             )}
             <h2 className="group-label">管理与设置</h2>
@@ -123,12 +109,7 @@ export function MyHome({ me, error, reload }: { me?: Me; error?: Error; reload: 
               <MenuRow icon="star" label="我的收藏" hint="关注队伍与开放名额" to="/me/favorites" />
               <MenuRow icon="bell" label="我的订阅" hint="发现符合条件的新招募" to="/me/subscriptions" />
               <MenuRow icon="clipboard" label="招募模板" hint="管理常用招募内容" to="/me/templates" />
-              <MenuRow
-                icon="lock"
-                label="账号与隐私"
-                hint="用户名、邮箱、手机号、注销"
-                to="/me/settings"
-              />
+              <MenuRow icon="lock" label="账号与隐私" hint="用户名、邮箱、手机号、注销" to="/me/settings" />
             </Section>
           </>
         )}

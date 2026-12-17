@@ -1,4 +1,8 @@
+import { MemberLinks } from '../recruitment/MemberLinks'
 import { Conflicts } from '../calendar/Conflicts'
+import { ApplicationReview } from '../recruitment/AdmissionTerms'
+import { RoleSummary } from '../recruitment/RoleChoices'
+import { RespondRole } from '../recruitment/RoleOffers'
 import { applicationReason } from '../../shared/errorMessages'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -53,6 +57,8 @@ export function MyApplications({ reload }: { reload: () => void }) {
               {[
                 ['', '全部'],
                 ['PENDING', '待处理'],
+                ['RECONFIRM', '等我确认'],
+                ['ROLE_OFFER', '等我回应调剂'],
                 ['ACCEPTED', '已通过'],
                 ['REJECTED', '未通过'],
                 ['WITHDRAWN', '已撤回'],
@@ -73,7 +79,9 @@ export function MyApplications({ reload }: { reload: () => void }) {
           <Section key={item.id} className={focus ? 'stack highlight' : 'stack'}>
             <div className="spread">
               <h2>{item.team?.title || '招募暂不可见'}</h2>
-              <span className="badge">{statusNames[item.status] || item.status}</span>
+              <span className="badge">
+                {item.status === 'RECONFIRM' ? '等我确认' : statusNames[item.status] || item.status}
+              </span>
             </div>
             {item.team && (
               <>
@@ -92,6 +100,66 @@ export function MyApplications({ reload }: { reload: () => void }) {
                   {item.intended_role && <strong>意向角色 · {item.intended_role}</strong>}
                 </div>
                 {item.message && <p className="article">{item.message}</p>}
+                <RoleSummary team={item.team} />
+                {item.role_offer && (
+                  <RespondRole
+                    source={data}
+                    key={item.role_offer.id}
+                    team={item.team}
+                    offer={item.role_offer}
+                    reload={() => {
+                      data.reload()
+                      reload()
+                    }}
+                  />
+                )}
+                {item.team.role_availability && ['PENDING', 'ROLE_OFFER'].includes(item.status) && (
+                  <div>
+                    <button
+                      type="button"
+                      disabled={action.busy}
+                      className="link-button accent"
+                      onClick={() =>
+                        void action.run(async () => {
+                          await command('/applications/' + item.id + '/flexibility', {
+                            flexible: !item.flexible,
+                          })
+                          data.reload()
+                          reload()
+                        })
+                      }
+                    >
+                      {item.flexible ? '撤回调剂意愿' : '愿意收到调剂提议'}
+                    </button>
+                    {item.role_offer?.status === 'PENDING' && <small> · 撤回意愿将同时结束当前提议</small>}
+                  </div>
+                )}
+                {item.status === 'RECONFIRM' && item.terms && (
+                  <ApplicationReview
+                    key={item.terms.review_token}
+                    terms={item.terms}
+                    team={item.team}
+                    roleID={item.role_id}
+                    paused={item.team.status === 'PAUSED'}
+                    busy={action.busy || !!data.error}
+                    confirm={(conflict, roleID) =>
+                      void action.run(async () => {
+                        try {
+                          await command('/applications/' + item.id + '/reconfirm', {
+                            terms_version: item.terms?.version,
+                            role_id: roleID,
+                            review_token: item.terms?.review_token,
+                            confirm_terms: true,
+                            confirm_conflict: conflict,
+                          })
+                        } finally {
+                          data.reload()
+                          reload()
+                        }
+                      })
+                    }
+                  />
+                )}
                 {item.status === 'ACCEPTED' && !item.current_member && <small>已离队</small>}
                 {item.status === 'ACCEPTED' && item.current_member && (
                   <Conflicts team={item.recruitment_id} />
@@ -107,6 +175,14 @@ export function MyApplications({ reload }: { reload: () => void }) {
                 >
                   {item.current_member ? '前往队伍' : item.can_reapply ? '重新申请' : '查看招募'}
                 </Link>
+                {item.status === 'ACCEPTED' && item.current_member && item.team.contact_mode === 'IN_APP' && (
+                  <MemberLinks id={item.recruitment_id} />
+                )}
+                {['RECONFIRM', 'ROLE_OFFER'].includes(item.status) && (
+                  <button className="button danger" disabled={action.busy} onClick={() => setSelected(item)}>
+                    撤回申请
+                  </button>
+                )}
                 {item.status === 'PENDING' && (
                   <>
                     {item.can_wait && (

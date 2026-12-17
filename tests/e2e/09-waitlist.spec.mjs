@@ -1,4 +1,5 @@
 import { test, expect, button, link, dialog, checkView } from './fixture.mjs'
+import { edit } from './admissions.mjs'
 const decision = (w) => ({ version: w.version, action_id: w.action_id })
 const entries = (app, user) => app.api(user, '/me/waitlist')
 const pending = (app, user) => app.api(user, '/notifications?filter=pending')
@@ -151,7 +152,7 @@ test('09 两席同步保留、容量保护、暂停和改期清理旧凭证', as
   const path = '/recruitments/' + team.id
   await app.api(4, path + '/join', baseInput)
   for (const u of [2, 3, 5]) await app.api(u, path + '/waitlist', baseInput)
-  const added = await app.api(1, path, update(team, { external_count: 0 }), 'PATCH')
+  const added = await edit(app, team, { external_count: 0 })
   expect(added.reserved_count).toBe(2)
   expect((await entries(app, 5))[0].status).toBe('WAITING')
   const old = (await entries(app, 2))[0]
@@ -161,12 +162,7 @@ test('09 两席同步保留、容量保护、暂停和改期清理旧凭证', as
   expect((await entries(app, 2))[0].status).toBe('WAITING')
   await app.api(1, path + '/resume', { version: 3 })
   await app.api(2, '/waitlist/' + old.id + '/accept', decision(old), 'POST', 409)
-  const changed = await app.api(
-    1,
-    path,
-    update(added, { version: 4, time_note: '新的时间以周六上午十点为准' }),
-    'PATCH',
-  )
+  const changed = await edit(app, added, { version: 4, time_note: '新的时间以周六上午十点为准' })
   expect(changed.reserved_count).toBe(0)
   expect((await entries(app, 5))[0].status).toBe('RECONFIRM')
   const page = await app.page(2)

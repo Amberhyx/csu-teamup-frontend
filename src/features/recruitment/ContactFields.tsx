@@ -19,6 +19,43 @@ export function ContactFields({
   }
   return (
     <div className="stack">
+      <div className="inline wrap" role="group" aria-label="联系方式">
+        <button
+          type="button"
+          className={'button' + (contacts.length ? ' primary' : '')}
+          aria-pressed={!!contacts.length}
+          disabled={uploading > 0}
+          onClick={() => {
+            if (!contacts.length) onChange([{ type: 'WECHAT' }])
+          }}
+        >
+          填写外部联系方式
+        </button>
+        <button
+          type="button"
+          className={'button' + (!contacts.length ? ' primary' : '')}
+          aria-pressed={!contacts.length}
+          disabled={uploading > 0}
+          onClick={() => {
+            if (!contacts.length) return
+            if (
+              contacts.some((c) => c.asset_id || c.value?.trim() || c.note?.trim()) &&
+              !window.confirm(
+                '切换后将清空本次填写的账号和二维码。保存后原入口失效，已下载的副本无法收回。确认切换？',
+              )
+            )
+              return
+            onChange([])
+          }}
+        >
+          仅站内联系
+        </button>
+      </div>
+      <small>
+        {contacts.length
+          ? '请填 1–3 项微信、QQ 或群联系入口。也可以选择仅站内联系。'
+          : '成员可从队伍页联系你，请留意站内消息。'}
+      </small>
       {contacts.map((contact, index) => (
         <div className="contact-row form-grid" key={index}>
           <div className="spread">
@@ -74,7 +111,7 @@ export function ContactFields({
           </Field>
         </div>
       ))}
-      {contacts.length < 3 && (
+      {contacts.length > 0 && contacts.length < 3 && (
         <button
           type="button"
           className="button"

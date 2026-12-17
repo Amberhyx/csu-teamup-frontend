@@ -1,4 +1,5 @@
 import { test, expect, button, link, dialog, checkView } from './fixture.mjs'
+import { consent } from './admissions.mjs'
 
 const card = {
   action: 'PUBLISH',
@@ -70,7 +71,8 @@ test('06 自愿发布、范围变化、审批队伍受邀直接加入', async ({
     'POST',
     409,
   )
-  await button(peer, '接受并加入').click()
+  await button(peer, '查看并确认加入').click()
+  await button(dialog(peer), '接受待定安排并加入').click()
   await link(peer, '进入队伍').click()
   await expect(link(peer, '成员名单')).toBeVisible()
   await peer.reload()
@@ -94,10 +96,11 @@ test('06 末席不保留、关闭后旧链接不可见、过期与拉黑不能�
   await app.api(1, path + '/invitations', invite, 'POST', 409)
   const peer = await app.page(2, true)
   await peer.goto('/me/invitations')
-  await expect(button(peer, '接受并加入')).toBeVisible()
+  await expect(button(peer, '查看并确认加入')).toBeVisible()
   const a = await app.api(3, path + '/applications', { message: '试试', version: 1 })
   await app.api(1, '/applications/' + a.id + '/accept', {})
-  await button(peer, '接受并加入').click()
+  await button(peer, '查看并确认加入').click()
+  await button(dialog(peer), '接受待定安排并加入').click()
   await expect(peer.locator('span.badge').getByText('名额已满')).toBeVisible()
   expect((await app.api(2, '/invitations/' + invitation.id + '/accept', {})).status).toBe('FULL')
   expect(await app.rows('select id from memberships where user_id=102')).toHaveLength(0)
@@ -135,15 +138,16 @@ test('06 暂停不可确认，撤回和接受竞争只有一个终态，过期�
   await app.api(1, path + '/pause', { version: 1 })
   const peer = await app.page(2)
   await peer.goto('/me/invitations')
-  await expect(button(peer, '接受并加入')).toBeDisabled()
+  await expect(button(peer, '查看并确认加入')).toBeDisabled()
   await app.api(2, '/invitations/' + invitation.id + '/accept', {}, 'POST', 409)
   await app.api(1, path + '/resume', { version: 2 })
   await app.rows("UPDATE invitations SET expires_at=now()-interval '1 second' WHERE id=$1", [expired.id])
   expect(await app.api(3, '/notifications?filter=pending')).toHaveLength(0)
   await app.jobs()
   expect((await app.api(3, '/invitations/' + expired.id + '/accept', {})).status).toBe('INVALIDATED')
+  const [reviewed] = await app.api(2, '/me/invitations?focus=' + invitation.id)
   const [accept, cancel] = await Promise.all([
-    app.api(2, '/invitations/' + invitation.id + '/accept', {}),
+    app.api(2, '/invitations/' + invitation.id + '/accept', consent(reviewed.terms)),
     app.api(1, '/invitations/' + invitation.id + '/withdraw', {}),
   ])
   expect(accept.status).toBe(cancel.status)

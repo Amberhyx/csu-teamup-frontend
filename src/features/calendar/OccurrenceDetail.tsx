@@ -9,6 +9,7 @@ import { Header, Section } from '../../shared/ui/Layout'
 import { Modal } from '../../shared/ui/Modal'
 import { toApiDate, toInputDate } from '../publish/form'
 import { place, responses, type Detail, type ResponseKind } from './model'
+import { PlaceChange } from './PlaceChange'
 
 function Change({
   snapshot: o,
@@ -84,7 +85,7 @@ function Change({
             : cancel
               ? '所选场次将标记已取消，不再发送开始提醒。'
               : '改期后，受影响的成员需重新确认出席，并重新导出日历。'}
-          将通知当前成员。{scope === 'FUTURE' || !weekly ? '调整会影响待审申请和候补，请核对后操作。' : ''}
+          将通知当前成员。待审申请、邀请与候补需按新安排确认，原请假保留。
           {weekly && '若末场提前，招募最晚在末场结束时截止。取消全部剩余场次会停止招募并结束待审申请与候补。'}
         </p>
         <Failure error={action.error} />
@@ -106,7 +107,12 @@ function Roster({ detail: o }: { detail: Detail }) {
             <strong>
               {responses[key]} {people.length} 人
             </strong>
-            {people.length > 0 && <p>{people.map((p) => p.nickname).join('、')}</p>}
+            {people.length > 0 && (
+              <p>{people.map((p) => p.nickname + (p.reconfirm ? '（需重新确认）' : '')).join('、')}</p>
+            )}
+            {people.some((p) => p.reconfirm) && (
+              <small>其中 {people.filter((p) => p.reconfirm).length} 人需重新确认</small>
+            )}
           </div>
         )
       })}
@@ -120,7 +126,10 @@ export function OccurrenceDetail({ id, back }: { id: string; back: string }) {
   const info = useResource<Detail>(path, student, 15000)
   const command = useCommand()
   const action = useAction()
-  const [decision, setDecision] = useState<{ kind: 'cancel' | 'reschedule' | 'leave'; snapshot: Detail }>()
+  const [decision, setDecision] = useState<{
+    kind: 'cancel' | 'reschedule' | 'leave' | 'place'
+    snapshot: Detail
+  }>()
   const o = info.data
   const cancelled = o?.status === 'CANCELLED'
   function changed() {
@@ -167,6 +176,15 @@ export function OccurrenceDetail({ id, back }: { id: string; back: string }) {
               </div>
               <strong>{slotLabel(o, true)}</strong>
               <p>{place(o.team)} · 北京时间</p>
+              {o.previous_location && !cancelled && (
+                <p className="banner">
+                  地点已从 {o.previous_location} 改至 {place(o.team)}。{o.reconfirm && '请重新确认本场出席。'}
+                </p>
+              )}
+              {o.reconfirm && !o.previous_location && !cancelled && (
+                <p className="banner">时间已变化，请重新确认本场出席。</p>
+              )}
+              {o.meeting_note && <p>成员集合说明 · {o.meeting_note}</p>}
               <Link className="link-button accent" to={'/recruitments/' + o.team.id}>
                 查看队伍
               </Link>
@@ -220,6 +238,9 @@ export function OccurrenceDetail({ id, back }: { id: string; back: string }) {
             {o.team.owner && o.editable && (
               <Section title="安排变更" className="stack">
                 <div className="inline wrap">
+                  <button className="button" onClick={() => setDecision({ kind: 'place', snapshot: o })}>
+                    更换地点
+                  </button>
                   <button className="button" onClick={() => setDecision({ kind: 'reschedule', snapshot: o })}>
                     调整时间
                   </button>
@@ -232,7 +253,7 @@ export function OccurrenceDetail({ id, back }: { id: string; back: string }) {
             )}
             {!cancelled && (
               <Section className="stack" title="导出到系统日历">
-                <small>下载的 .ics 文件是当前快照。改期后请重新导出，取消后请从系统日历移除。</small>
+                <small>下载的 .ics 文件是当前快照。换地点或改期后请重新导出，取消后请从系统日历移除。</small>
                 <div className="inline wrap">
                   <button className="button" disabled={action.busy} onClick={() => download(false)}>
                     导出本场
@@ -246,7 +267,13 @@ export function OccurrenceDetail({ id, back }: { id: string; back: string }) {
               </Section>
             )}
             {decision &&
-              (decision.kind === 'leave' ? (
+              (decision.kind === 'place' ? (
+                <PlaceChange
+                  snapshot={decision.snapshot}
+                  close={() => setDecision(undefined)}
+                  changed={changed}
+                />
+              ) : decision.kind === 'leave' ? (
                 <Modal title="本次请假" onClose={() => setDecision(undefined)} closeDisabled={action.busy}>
                   <div className="stack">
                     <p>{slotLabel(decision.snapshot, true)}</p>

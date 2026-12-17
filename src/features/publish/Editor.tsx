@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import {
   categoryIcons,
   extraLabels,
@@ -21,6 +22,8 @@ import { Options } from './Options'
 import { type EditorProps, useRecruitEditor } from './useRecruitEditor'
 import { TemplateTools } from './TemplateTools'
 import { WeeklyFields, WeeklyPreview } from './WeeklyFields'
+import { EditImpact } from './EditImpact'
+import { RolePlan, RolePreview } from './RolePlan'
 
 export function Editor(props: EditorProps) {
   const { source, me, reloadMe } = props
@@ -32,6 +35,7 @@ export function Editor(props: EditorProps) {
     setTags,
     saved,
     preview,
+    impact,
     setPreview,
     uploads,
     setUploads,
@@ -153,6 +157,7 @@ export function Editor(props: EditorProps) {
         <Failure error={action.error} />
         {preview ? (
           <>
+            {source && impact && <EditImpact impact={impact} />}
             <Section title={form.title}>
               {!source && (
                 <p className="banner">
@@ -170,6 +175,7 @@ export function Editor(props: EditorProps) {
                 }
               />
               {normalized.time_type === 'WEEKLY' && <WeeklyPreview form={normalized} source={source} />}
+              <RolePreview form={normalized} source={source} />
             </Section>
             {form.asset_ids.length > 0 && (
               <Section title="活动图片">
@@ -201,11 +207,13 @@ export function Editor(props: EditorProps) {
                 </dl>
               </Section>
             )}
-            <p className="banner">
-              {source
-                ? '确认后将更新招募。关键条件变更可能使待处理申请失效，并通知受影响的成员。'
-                : '联系方式仅对有查看权限的当前成员开放。确认后将发布招募。'}
-            </p>
+            {!source && (
+              <p className="banner">
+                {form.contact_mode === 'IN_APP'
+                  ? '仅站内联系 · 成员可通过站内私聊联系你。'
+                  : '外部联系方式 · 仅对有查看权限的当前成员开放。'}
+              </p>
+            )}
           </>
         ) : (
           <div className="stack publish-sections">
@@ -243,7 +251,15 @@ export function Editor(props: EditorProps) {
                     categories.data?.find((item) => item.code === form.category)?.name ||
                     categoryNames[form.category]
                   }
-                  fields={extraLabels[form.category]}
+                  fields={
+                    form.role_plan?.length
+                      ? Object.fromEntries(
+                          Object.entries(extraLabels[form.category]).filter(
+                            ([key]) => key !== 'role' && key !== 'skills',
+                          ),
+                        )
+                      : extraLabels[form.category]
+                  }
                   values={form.extra}
                   error={errors.extra}
                   onChange={(values) => update('extra', values)}
@@ -282,18 +298,30 @@ export function Editor(props: EditorProps) {
                   时间待定，保留文字说明。确定时刻后可改为指定时间或每周重复，开启冲突提示和提醒。
                 </small>
               )}
-              <Options
-                label="活动地点"
-                value={form.location_type}
-                options={locations}
-                update={(value) => update('location_type', value)}
-              />
-              {text(
-                'location',
-                form.location_type === 'ONLINE' ? '线上平台（选填）' : '公共活动地点',
-                100,
-                false,
-                form.location_type === 'OFFLINE',
+              {source?.sessions?.length ? (
+                <div className="stack">
+                  <strong>活动地点 · {source.sessions[0].location || source.location}</strong>
+                  <small>可在队伍日程中单独调整某场地点，原有安排会保留。</small>
+                  <Link className="link-button accent" to={'/me/calendar?team_id=' + source.id}>
+                    选择场次更换地点
+                  </Link>
+                </div>
+              ) : (
+                <>
+                  <Options
+                    label="活动地点"
+                    value={form.location_type}
+                    options={locations}
+                    update={(value) => update('location_type', value)}
+                  />
+                  {text(
+                    'location',
+                    form.location_type === 'ONLINE' ? '线上平台（选填）' : '公共活动地点',
+                    100,
+                    false,
+                    form.location_type === 'OFFLINE',
+                  )}
+                </>
               )}
               <small>活动时间统一使用北京时间。</small>
             </Section>
@@ -333,6 +361,9 @@ export function Editor(props: EditorProps) {
                 个空位
                 {!!source?.reserved_count && '，另有 ' + source.reserved_count + ' 席已为候补保留'}
               </p>
+              {form.category === 'COMPETITION' && (
+                <RolePlan form={form} source={source} update={(roles) => update('role_plan', roles)} />
+              )}
               {date('deadline', '招募截止（选填）')}
               <small>
                 {form.time_type === 'WEEKLY'
@@ -399,7 +430,11 @@ export function Editor(props: EditorProps) {
             <button
               type="button"
               className="button primary"
-              disabled={action.busy || !me?.verification.verified}
+              disabled={
+                action.busy ||
+                !me?.verification.verified ||
+                (!!source && (!impact || form.capacity < impact.minimum))
+              }
               onClick={() => void action.run(publish)}
             >
               {action.busy ? '正在提交…' : source ? '确认更新' : '确认发布'}

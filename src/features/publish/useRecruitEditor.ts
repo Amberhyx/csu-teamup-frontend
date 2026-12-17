@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { type NavigateOptions, useBlocker, useLocation, useNavigate } from 'react-router'
-import { event, student } from '../../shared/api'
+import { ApiError, event, student } from '../../shared/api'
 import { useAction, useCommand, useResource } from '../../shared/hooks'
 import {
   dateLabel,
   feeNames,
   timeLabel,
   type Category,
+  type AdmissionImpact,
   type Draft,
   type Me,
   type RecruitInput,
@@ -16,7 +17,8 @@ import {
   visibilityNames,
 } from '../../shared/model'
 import { safePath } from '../../shared/navigation'
-import { blank, length, list, weeklySchedule } from './form'
+import { blank, length, list, locations, weeklySchedule } from './form'
+import { rolePreview, rolePlanNames } from '../recruitment/roles'
 
 export type EditorProps = {
   entry?: 'DRAFT' | 'HISTORY' | 'TEMPLATE' | 'EXAMPLE' | 'BLANK'
@@ -57,17 +59,25 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: E
       visibility: original.visibility || blank.visibility,
       fee_type: original.fee_type || blank.fee_type,
       capacity: original.capacity || blank.capacity,
-      contacts: draft?.payload.contacts?.length ? draft.payload.contacts : blank.contacts,
+      ...(draft?.payload.contact_mode === 'IN_APP' && { contact_mode: 'IN_APP' as const }),
+      contacts:
+        draft?.payload.contact_mode === 'IN_APP'
+          ? []
+          : draft?.payload.contacts?.length
+            ? draft.payload.contacts
+            : blank.contacts,
       tags: original.tags || [],
       extra: original.extra || {},
       asset_ids: original.asset_ids || [],
     }
   })
   const categoryExtras = useRef(new Map<string, RecruitInput['extra']>())
+  const competitionRoles = useRef(form.role_plan)
   const [tags, setTagText] = useState(form.tags.join('、'))
   const [saved, setSaved] = useState(draft)
   const [baseline, setBaseline] = useState(() => JSON.stringify(form))
   const [preview, setPreview] = useState(false)
+  const [impact, setImpact] = useState<AdmissionImpact>()
   const [uploads, setUploads] = useState(0)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [info, setInfo] = useState('')
@@ -102,7 +112,19 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: E
       if (value === form.category) return
       categoryExtras.current.set(form.category, form.extra)
       const extra = categoryExtras.current.get(value) || {}
-      setForm((previous) => ({ ...previous, category: value, extra }))
+      if (form.category === 'COMPETITION') competitionRoles.current = form.role_plan
+      setForm((previous) => ({
+        ...previous,
+        category: value,
+        extra,
+        role_plan: value === 'COMPETITION' ? competitionRoles.current : [],
+      }))
+    } else if (key === 'contacts' && Array.isArray(value)) {
+      setForm((previous) => ({
+        ...previous,
+        contact_mode: value.length ? 'EXTERNAL' : 'IN_APP',
+        contacts: value as RecruitInput['contacts'],
+      }))
     } else {
       setForm((previous) => ({ ...previous, [key]: value }))
     }
@@ -199,12 +221,11 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: E
       form.capacity < 2 ||
       form.capacity > 100 ||
       form.external_count < 0 ||
-      (source
-        ? form.capacity <
-          source.confirmed_count - source.external_count + form.external_count + source.reserved_count
-        : form.capacity <= 1 + form.external_count)
+      (!source && form.capacity <= 1 + form.external_count)
     )
       problems.capacity = '请核对总人数、已有队友与可招募名额'
+    const roleError = rolePreview(form, source).errors.find(Boolean)
+    if (roleError) problems.role_plan = roleError
     const published = source ? Date.parse(source.published_at) : now
     const limit = published + 90 * 86400000
     const deadline = form.deadline
@@ -217,8 +238,8 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: E
     else if (deadline > limit) problems.deadline = '招募截止时间不能超过发布后 90 天'
     else if (end !== undefined && deadline > end) problems.deadline = '招募截止时间不能晚于活动结束'
     if (form.fee_type !== 'FREE' && !form.fee_note.trim()) problems.fee_note = '请说明费用项目及预估金额'
-    if (!source && !validContacts(form.contacts))
-      problems.contacts = '请填写至少一个完整的联系入口，或删除未填的入口'
+    if (!source && form.contact_mode !== 'IN_APP' && !validContacts(form.contacts))
+      problems.contacts = '请填写至少一个完整的联系入口，最多三个，或切换到仅站内联系。'
     if (payload.tags.length > 5 || payload.tags.some((tag) => length(tag) > 15))
       problems.tags = '最多 5 个标签，每个不超过 15 字'
     setErrors(problems)
@@ -234,7 +255,14 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: E
       window.scrollTo(0, 0)
       return
     }
-    if (!source) {
+    if (source) {
+      const impact = await student.getJson<AdmissionImpact>('/recruitments/' + source.id + '/preview-edit', {
+        method: 'POST',
+        body: { ...normalized, contacts: undefined, version: source.version },
+      })
+      setImpact(impact)
+      setInfo('')
+    } else {
       if (
         seed?.time_note &&
         !['FIXED', 'WEEKLY'].includes(form.time_type) &&
@@ -264,20 +292,25 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: E
     repeat_until: form.time_type === 'WEEKLY' ? form.repeat_until : '',
     fee_note: form.fee_type === 'FREE' ? '' : form.fee_note.trim(),
   }
-  const diffs = source
+  const locationLabel = (item: Pick<RecruitInput, 'location_type' | 'location'>) =>
+    (item.location_type === 'ONLINE' ? locations.ONLINE : locations.OFFLINE) + ' · ' + item.location
+  const before = impact?.before ?? source
+  const after = impact?.after ?? normalized
+  const diffs = before
     ? [
-        ['活动时间', timeLabel({ ...source, sessions: undefined }), timeLabel(normalized)],
-        ['活动地点', source.location, normalized.location],
-        ['招募截止', dateLabel(source.deadline), dateLabel(normalized.deadline)],
-        ['队伍总人数', String(source.capacity), String(normalized.capacity)],
-        ['已有队友人数', String(source.external_count), String(normalized.external_count)],
+        ['活动时间', timeLabel({ ...before, sessions: undefined }), timeLabel(after)],
+        ['活动地点', locationLabel(before), locationLabel(after)],
+        ['招募截止', dateLabel(before.deadline, true), dateLabel(after.deadline, true)],
+        ['队伍总人数', String(before.capacity), String(after.capacity)],
+        ['已有队友人数', String(before.external_count), String(after.external_count)],
+        ['岗位分工', rolePlanNames(before.role_plan), rolePlanNames(after.role_plan)],
         [
           '费用',
-          [feeNames[source.fee_type], source.fee_note].filter(Boolean).join(' · '),
-          [feeNames[normalized.fee_type], normalized.fee_note].filter(Boolean).join(' · '),
+          [feeNames[before.fee_type], before.fee_note].filter(Boolean).join(' · '),
+          [feeNames[after.fee_type], after.fee_note].filter(Boolean).join(' · '),
         ],
-        ['参与要求', source.requirements, normalized.requirements],
-        ['可见范围', visibilityNames[source.visibility], visibilityNames[normalized.visibility]],
+        ['参与要求', before.requirements, after.requirements],
+        ['可见范围', visibilityNames[before.visibility], visibilityNames[after.visibility]],
       ].filter(([, before, after]) => before !== after)
     : []
   async function publish() {
@@ -288,12 +321,22 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: E
         ...normalized,
         contacts: source ? undefined : normalized.contacts,
         version: source?.version,
+        preview_token: source ? impact?.token : undefined,
         confirm_changes: source ? true : undefined,
         draft_id: saved?.id,
         draft_version: saved?.version,
       },
       source ? 'PATCH' : 'POST',
-    )
+    ).catch((error: unknown) => {
+      if (error instanceof ApiError && error.preview && source) {
+        setImpact(error.preview as AdmissionImpact)
+        setInfo('报名情况已变化，请核对最新人数后再次确认。')
+        window.scrollTo(0, 0)
+        return
+      }
+      throw error
+    })
+    if (!result) return
     finishEditing(result.id)
     reloadMe()
     navigateAfterSave('/recruitments/' + result.id, {
@@ -309,6 +352,7 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: E
     setTags,
     saved,
     preview,
+    impact,
     setPreview,
     uploads,
     setUploads,

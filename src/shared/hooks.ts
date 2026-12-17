@@ -67,7 +67,13 @@ export function useEntries(path: string | null, api = student) {
 export function useResource<T>(path: string | null, api: Api = student, poll = 0, loader?: Loader<T>) {
   const active = Boolean(useSession(api))
   const [epoch, setEpoch] = useState(0)
-  const [state, setState] = useState<{ key: string; data?: T; error?: Error }>()
+  const [state, setState] = useState<{
+    key: string
+    data?: T
+    error?: Error
+    requestedAt?: number
+    receivedAt?: number
+  }>()
   const key = path ? active + ':' + path : ''
   const reload = useCallback(() => setEpoch((value) => value + 1), [])
   useEffect(() => {
@@ -77,10 +83,13 @@ export function useResource<T>(path: string | null, api: Api = student, poll = 0
       controller?.abort()
       const request = new AbortController()
       controller = request
-      const result = loader ? loader(api, path, request.signal) : api.getJson<T>(path, { signal: request.signal })
+      const requestedAt = performance.now()
+      const result = loader
+        ? loader(api, path, request.signal)
+        : api.getJson<T>(path, { signal: request.signal })
       void result
         .then((data) => {
-          if (!request.signal.aborted) setState({ key, data })
+          if (!request.signal.aborted) setState({ key, data, requestedAt, receivedAt: performance.now() })
         })
         .catch((error: Error) => {
           if (request.signal.aborted) return
@@ -88,6 +97,8 @@ export function useResource<T>(path: string | null, api: Api = student, poll = 0
           setState((previous) => ({
             key,
             data: !denied && previous?.key === key ? previous.data : undefined,
+            requestedAt: previous?.requestedAt,
+            receivedAt: previous?.receivedAt,
             error,
           }))
         })
@@ -98,15 +109,24 @@ export function useResource<T>(path: string | null, api: Api = student, poll = 0
     run()
     const timer = poll ? window.setInterval(visible, poll) : undefined
     if (poll) document.addEventListener('visibilitychange', visible)
+    if (poll) window.addEventListener('focus', visible)
     return () => {
       controller?.abort()
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', visible)
+      window.removeEventListener('focus', visible)
     }
   }, [api, path, key, epoch, poll, loader])
 
   const current = key && state?.key === key ? state : undefined
-  return { data: current?.data, error: current?.error, loading: Boolean(path && !current), reload }
+  return {
+    data: current?.data,
+    error: current?.error,
+    requestedAt: current?.requestedAt,
+    receivedAt: current?.receivedAt,
+    loading: Boolean(path && !current),
+    reload,
+  }
 }
 
 export function useAction() {

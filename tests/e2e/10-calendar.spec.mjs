@@ -199,9 +199,10 @@ test('10 直接加入、定向邀请和保留席补位都需要本人确认冲�
   await app.api(2, '/invitations/' + inv.id + '/accept', {}, 'POST', 409)
   await member.goto('/me/invitations')
   await expect(member.getByText(/已有「组会原始日程」/)).toBeVisible()
-  await expect(button(member, '接受并加入')).toBeDisabled()
+  await button(member, '查看并确认加入').click()
+  await expect(button(dialog(member), '确认并加入')).toBeDisabled()
   await member.getByLabel('已了解冲突，仍要继续').check()
-  await button(member, '接受并加入').click()
+  await button(dialog(member), '确认并加入').click()
   await expect(link(member, '进入队伍')).toBeVisible()
   const reserve = await app.publish({ ...fixed(24), title: '候补等到补位', join_mode: 'DIRECT' })
   const path = '/recruitments/' + reserve.id

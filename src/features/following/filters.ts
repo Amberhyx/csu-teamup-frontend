@@ -1,6 +1,10 @@
 import { query } from '../../shared/api'
 
 export type Filters = {
+  fee_type?: string
+  evening?: boolean
+  hide_conflicts?: boolean
+  sort?: string
   school_id?: string
   campus_id?: string
   city_id?: string
@@ -12,6 +16,7 @@ export type Filters = {
   include_full: boolean
 }
 export type Sub = Filters & {
+  match_version?: number
   id: string
   paused: boolean
   version: number
@@ -28,6 +33,10 @@ export function readFilters(path: string): Filters {
     city_id: p.get('city_id') || undefined,
     category: p.get('category') || '',
     q: p.get('q') || '',
+    evening: p.get('evening') === 'true',
+    hide_conflicts: p.get('hide_conflicts') === 'true',
+    sort: p.get('sort') || '',
+    fee_type: p.get('fee_type') || '',
     time: p.get('time') || '',
     join_mode: p.get('join_mode') || '',
     location_type: p.get('location_type') || '',
@@ -42,6 +51,10 @@ export function discoverPath(f: Filters) {
     city_id: f.city_id,
     category: f.category,
     q: f.q,
+    evening: f.evening ? 'true' : undefined,
+    hide_conflicts: f.hide_conflicts ? 'true' : undefined,
+    sort: f.sort,
+    fee_type: f.fee_type,
     time: f.time,
     join_mode: f.join_mode,
     location_type: f.location_type,
@@ -56,9 +69,22 @@ export function payload(f: Filters) {
     city_id,
     category,
     q: q.trim(),
+    fee_type: f.fee_type || '',
+    evening: !!f.evening,
     time,
     location_type,
     join_mode,
     include_full,
   }
 }
+
+export const timeOptions: Record<string, string> = {
+  today: '今天',
+  tomorrow: '明天',
+  week: '未来一周',
+  weekend: '周末',
+  recurring: '周期或待协商',
+  undated: '时间待定',
+}
+export const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s)
+export const shanghaiDay = () => new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)

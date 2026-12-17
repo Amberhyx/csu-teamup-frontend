@@ -13,6 +13,9 @@ export type Team = {
 export const responses = { GOING: '已确认', PENDING: '未确认', LEAVE: '已请假' }
 export type ResponseKind = keyof typeof responses
 export type Occurrence = Slot & {
+  meeting_note?: string
+  previous_location?: string
+  reconfirm?: boolean
   id: string
   team: Team
   version: number
@@ -22,7 +25,7 @@ export type Occurrence = Slot & {
 }
 export type Feed = { today: string; items: Occurrence[]; undated: Team[] }
 export type Detail = Occurrence & {
-  roster?: { user_id: string; nickname: string; response: ResponseKind }[]
+  roster?: { user_id: string; nickname: string; response: ResponseKind; reconfirm?: boolean }[]
   external_count: number
 }
 export const place = (team: Team) =>
