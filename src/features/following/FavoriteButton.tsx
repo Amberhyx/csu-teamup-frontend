@@ -30,6 +30,7 @@ export function FavoriteButton({
     (compact ? here.pathname === '/' : here.pathname === '/recruitments/' + team.id)
   function clear() {
     const next = new URLSearchParams(params)
+    action.clear()
     next.delete('save_team')
     setParams(next, { replace: true, preventScrollReset: true })
   }
@@ -56,11 +57,12 @@ export function FavoriteButton({
         title={label}
         aria-label={compact ? label + ' ' + team.title : label}
         aria-pressed={saved}
+        aria-busy={action.busy}
         disabled={action.busy}
         onClick={() => save(!saved)}
       >
         <Icon name="star" size={17} />
-        {!compact && (saved ? '已收藏' : '收藏')}
+        {!compact && (action.busy ? '更新中…' : saved ? '已收藏' : '收藏')}
       </button>
       {confirm ? (
         <Modal title="确认收藏" closeDisabled={action.busy} onClose={clear}>
@@ -68,8 +70,8 @@ export function FavoriteButton({
             <p>{team.title}</p>
             <p>收藏后可在「我的收藏」查看最新状态，单独设置提醒。</p>
             <Failure error={action.error} />
-            <button className="button primary" disabled={action.busy} onClick={() => save(true)}>
-              确认收藏
+            <button type="button" className="button primary" aria-busy={action.busy} disabled={action.busy} onClick={() => save(true)}>
+              {action.busy ? '收藏中…' : '确认收藏'}
             </button>
           </div>
         </Modal>

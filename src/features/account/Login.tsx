@@ -113,6 +113,7 @@ export function Login() {
     validPassword(password) &&
     password === confirmation &&
     agreed
+  const ready = mode === 'login' ? loginReady : registerReady
   return (
     <>
       <Header title={mode === 'login' ? '登录' : '注册'} back={/^\/recruitments\/\d+$/.test(returnTo) ? returnTo : '/'} />
@@ -128,6 +129,7 @@ export function Login() {
           </div>
           <Segments
             label="登录或注册"
+            disabled={action.busy}
             value={mode}
             onChange={(value) => switchMode(value === 'register' ? 'register' : 'login')}
             options={[
@@ -139,7 +141,7 @@ export function Login() {
             className="form-grid login-form"
             onSubmit={(event) => {
               event.preventDefault()
-              submit()
+              if (ready) submit()
             }}
           >
             {mode === 'login' ? (
@@ -160,7 +162,7 @@ export function Login() {
                   onChange={setPassword}
                   autoComplete="current-password"
                 />
-                <button type="button" className="link-button accent" onClick={() => setForgot(true)}>
+                <button type="button" className="link-button accent" disabled={action.busy} onClick={() => setForgot(true)}>
                   忘记密码
                 </button>
               </>
@@ -237,7 +239,9 @@ export function Login() {
             <Failure error={action.error} />
             <button
               className="button primary"
-              disabled={action.busy || (mode === 'login' ? !loginReady : !registerReady)}
+              type="submit"
+              aria-busy={action.busy}
+              disabled={action.busy || !ready}
             >
               {action.busy ? (mode === 'login' ? '登录中…' : '注册中…') : mode === 'login' ? '登录' : '注册并登录'}
             </button>

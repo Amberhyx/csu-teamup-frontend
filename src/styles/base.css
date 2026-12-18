@@ -127,7 +127,7 @@ legend {
   border-radius: 10px;
   font-weight: 600;
 }
-.app-shell .button.primary:hover {
+.app-shell .button.primary:hover:where(:not(:disabled)) {
   background: var(--blue-dark);
 }
 .app-shell .panel {
@@ -264,6 +264,24 @@ legend {
   flex-shrink: 0;
 }
 .button,
+button.action,
+.link-button,
+.segments button,
+.choice-grid button {
+  font-family: 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: 0.025em;
+}
+button:disabled[aria-busy='true'] {
+  cursor: progress;
+  opacity: .84;
+}
+@media (hover: hover) {
+  :is(.button, button.action):where(:not(:disabled)):hover {
+    box-shadow: 0 3px 9px rgb(23 33 53 / 14%);
+  }
+}
+.button,
 button.action {
   min-height: 44px;
   display: inline-flex;
@@ -284,7 +302,7 @@ button.primary {
   color: #fff;
 }
 .button.primary:hover,
-button.primary:hover {
+button.primary:hover:where(:not(:disabled)) {
   background: var(--blue-dark);
 }
 .button.danger,
@@ -298,7 +316,7 @@ button.warn {
   background: #fff1dd;
 }
 .button.warn:hover,
-button.warn:hover {
+button.warn:hover:where(:not(:disabled)) {
   background: #ffe4bd;
 }
 .link-button,
@@ -320,7 +338,7 @@ button.warn:hover {
   margin-left: -10px;
 }
 .link-button:hover,
-.icon-button:hover {
+.icon-button:hover:where(:not(:disabled)) {
   color: var(--blue-dark);
 }
 .link-button.accent {
@@ -346,12 +364,19 @@ button.warn:hover {
       background-color 160ms ease,
       border-color 160ms ease,
       color 160ms ease,
-      box-shadow 160ms ease;
+      box-shadow 160ms ease,
+      opacity 140ms ease,
+      scale 130ms ease-out;
   }
-  .button:active,
-  button.action:active,
-  .segments button:active,
-  .choice-grid button:active {
-    transform: translateY(1px);
+  :is(.button, button.action, .segments button, .choice-grid button, .link-button, .icon-button):enabled:active,
+  a:is(.button, .link-button, .icon-button):active {
+    scale: .975;
+    transition-duration: 70ms;
+  }
+  .favorite-toggle[aria-busy='true'] svg {
+    animation: favorite-pulse 700ms ease-in-out infinite alternate;
+  }
+  @keyframes favorite-pulse {
+    to { scale: .82; opacity: .45; }
   }
 }

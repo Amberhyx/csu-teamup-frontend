@@ -47,6 +47,7 @@ export function WaitButton({
   return (
     <>
       <button
+        type="button"
         className="button primary"
         onClick={() => {
           act.clear()
@@ -60,10 +61,12 @@ export function WaitButton({
           <p role="status">邮件偏好保存失败。你已在候补队列中，站内提醒正常。</p>
           <button
             className="button primary"
+            type="button"
+            aria-busy={act.busy}
             disabled={act.busy}
             onClick={() => void act.run(() => saveEmail(retry.id, retry.offers))}
           >
-            仅重试邮件设置
+            {act.busy ? '保存邮件设置中…' : '仅重试邮件设置'}
           </button>
           <button className="button" disabled={act.busy} onClick={() => finish(retry.id)}>
             查看候补
@@ -149,8 +152,8 @@ export function WaitButton({
                 </>
               )}
               <Failure error={act.error} />
-              <button className="button primary" disabled={act.busy}>
-                确认登记候补
+              <button type="submit" className="button primary" aria-busy={act.busy} disabled={act.busy}>
+                {act.busy ? '登记中…' : '确认登记候补'}
               </button>
             </form>
           </Modal>
