@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type Ref } from 'react'
 import { upload } from '../api'
 import { useAction } from '../hooks'
 import { Failure } from './Feedback'
@@ -6,6 +6,7 @@ import { Icon } from './Icon'
 import { DefaultAvatar, SecureImage } from './Media'
 
 export function ImageUpload({
+  inputRef,
   purpose,
   ids,
   onChange,
@@ -15,6 +16,7 @@ export function ImageUpload({
   disabled,
 }: {
   purpose: string
+  inputRef?: Ref<HTMLInputElement>
   ids: string[]
   onChange: (ids: string[]) => void
   onPendingChange?: (delta: number) => void
@@ -90,6 +92,7 @@ export function ImageUpload({
             {purpose === 'AVATAR' ? <DefaultAvatar size={40} /> : <Icon name="plus" />}
             {action.busy ? '上传中…' : purpose === 'AVATAR' ? '上传头像' : '添加图片'}
             <input
+              ref={inputRef}
               type="file"
               aria-label={label}
               accept="image/jpeg,image/png"

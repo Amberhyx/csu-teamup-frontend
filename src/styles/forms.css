@@ -495,3 +495,168 @@ dialog.image-preview-dialog {
   .app-shell :is(input, select, textarea) { font-size: 16px; }
   .app-shell .search-box input::placeholder { font-size: .88rem; }
 }
+
+.editor-page .template-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.editor-page .template-actions .button {
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 3px;
+  border-radius: 12px;
+  font-size: .9rem;
+  font-weight: 550;
+  color: var(--blue);
+  background: linear-gradient(#ffffffb3, transparent), #f2f7f4;
+  border-color: #d6e3dc;
+}
+.editor-page .template-actions .button:is(:active, [aria-expanded="true"]) {
+  background-color: var(--blue-soft);
+  border-color: #8ebba9;
+  box-shadow: inset 0 1px 2px #23574712;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .editor-page .template-actions .button {
+    transition: transform 190ms cubic-bezier(.23, 1, .32, 1), background-color 140ms, border-color 140ms;
+  }
+  .editor-page .template-actions .button:active {
+    transform: scale(.97);
+    transition-duration: 85ms;
+  }
+}
+
+.editor-page .template-options {
+  display: grid;
+  gap: 3px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #e6eee9;
+}
+.editor-page .template-options > a {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  text-decoration: none;
+  color: var(--ink);
+  font-size: .92rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.editor-page .template-options > a:first-child {
+  color: var(--blue);
+  background: #f3f8f5;
+}
+.template-options > a svg:last-child {
+  opacity: .58;
+}
+@media (hover: hover) and (pointer: fine) {
+  .editor-page .template-options > a:hover { background: #eaf3ee; }
+}
+.editor-page .template-options > a:active { background: var(--blue-soft); }
+@media (prefers-reduced-motion: no-preference) {
+  .template-options { animation: template-reveal 180ms ease-out; }
+  .template-options > a {
+    transition: transform 180ms ease-out, background-color 140ms;
+  }
+  .template-options > a:active { transform: scale(.985); }
+  @keyframes template-reveal {
+    from { opacity: 0; transform: translateY(-4px); }
+  }
+}
+
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  .editor-page select:not([multiple], [size]),
+  .editor-page select::picker(select) {
+    appearance: base-select;
+  }
+  .editor-page select:not([multiple], [size]) {
+    background-image: none;
+    padding-right: 14px;
+    align-items: center;
+    min-height: 44px;
+  }
+  .editor-page select::picker-icon {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border: solid var(--blue);
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+  .editor-page select:open::picker-icon {
+    transform: translateY(2px) rotate(225deg);
+  }
+  .editor-page select::picker(select) {
+    margin-block: 5px;
+    padding: 5px;
+    border: 1px solid #d5e4dc;
+    border-radius: 15px;
+    background: rgb(250 254 252 / 84%);
+    backdrop-filter: blur(18px) saturate(135%);
+    box-shadow: inset 0 1px white, 0 8px 26px #153d3021;
+    font: inherit;
+    color: inherit;
+  }
+  .editor-page select option {
+    font: inherit;
+    min-height: 44px;
+    padding: 8px 11px;
+    border-radius: 10px;
+  }
+  .editor-page select option:checked {
+    background: var(--blue-soft);
+    color: var(--blue);
+    font-weight: 600;
+  }
+  .editor-page select option::checkmark {
+    content: "";
+    order: 1;
+    flex: 0 0 6px;
+    height: 6px;
+    align-self: center;
+    margin-inline: auto 4px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: .75;
+  }
+  .editor-page select option:focus-visible {
+    outline: 1px solid #629584;
+    outline-offset: -1px;
+  }
+  .editor-page select option:checked:focus-visible {
+    outline-color: transparent;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .editor-page select option:not(:checked):hover,
+    .editor-page .template-actions .button:hover:not(:active, [aria-expanded="true"]) {
+      background-color: #eaf3ee;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .editor-page select::picker-icon {
+      transition: transform 180ms ease-out;
+    }
+    .editor-page select::picker(select) {
+      opacity: 0;
+      transform: translateY(-5px);
+      transition: opacity 160ms ease-out, transform 160ms ease-out,
+        display 160ms allow-discrete, overlay 160ms allow-discrete;
+    }
+    .editor-page select:open::picker(select) {
+      opacity: 1;
+      transform: none;
+    }
+    @starting-style {
+      .editor-page select:open::picker(select) {
+        opacity: 0;
+        transform: translateY(-5px);
+      }
+    }
+  }
+}
