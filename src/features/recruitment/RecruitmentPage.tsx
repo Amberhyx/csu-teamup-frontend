@@ -101,6 +101,7 @@ function TeamView({
   const [contactPhase, setContactPhase] = useState<ContactPhase>(startContacts ? 'open' : 'closed')
   const [result, setResult] = useState(success || '')
   const action = useAction()
+  const chat = useAction()
   const command = useCommand()
   const active = team.activity_status === 'ACTIVE'
   const member = cap.reason === 'already_member' || cap.can_manage || cap.can_leave
@@ -118,7 +119,6 @@ function TeamView({
           )}
         </p>
       )}
-      <Failure error={action.error} />
       <div className="recruitment-layout stack">
         <Section title={team.title} className="team-summary">
           <span className={'badge ' + (team.status === 'OPEN' ? 'green' : '')}>
@@ -212,14 +212,17 @@ function TeamView({
             {active && <ProfileDetails person={team.owner} compact />}
           </Section>
           {active && (
-            <Section title="队伍操作">
+            <Section title="队伍操作" className="team-controls">
+              <Failure error={chat.error} />
               <div className="join-actions">
                 {session && me?.account.id && team.owner.id !== me.account.id && (
                   <button
                     className="button"
-                    disabled={action.busy}
+                    type="button"
+                    aria-busy={chat.busy}
+                    disabled={chat.busy}
                     onClick={() =>
-                      void action.run(async () => {
+                      void chat.run(async () => {
                         const conversation = await startConversation(team.id)
                         if (!conversation.can_send) throw new Error('暂时无法私聊，可查看队伍日程和通知。')
                         navigate('/messages/' + conversation.id)
@@ -227,7 +230,7 @@ function TeamView({
                     }
                   >
                     <Icon name="message" size={17} />
-                    {member && team.contact_mode === 'IN_APP' ? '联系队长' : '私聊发起人'}
+                    {chat.busy ? '正在打开私聊…' : member && team.contact_mode === 'IN_APP' ? '联系队长' : '私聊发起人'}
                   </button>
                 )}
                 {cap.can_manage && (
@@ -235,16 +238,16 @@ function TeamView({
                     管理招募
                   </button>
                 )}
-                {team.status === 'OPEN' && !session && (
+                {(team.status === 'OPEN' || team.status === 'FULL') && !session && (
                   <Link className="button primary" to={loginPath(here.pathname + here.search)}>
-                    登录后加入
+                    {team.status === 'FULL' ? '登录后候补' : '登录后加入'}
                   </Link>
                 )}
                 {active && session && me && cap.reason === 'campus_verification_required' && (
                   <ContinueAfterVerification id={team.id} me={me} />
                 )}
                 {(cap.can_apply || cap.can_join) && (
-                  <button className="button primary" onClick={() => setDialog('join')}>
+                  <button className="button primary" disabled={chat.busy} onClick={() => setDialog('join')}>
                     {cap.can_join ? '直接加入' : '申请加入'}
                   </button>
                 )}
@@ -301,8 +304,8 @@ function TeamView({
                 )}
               </div>
               <div className="recruitment-action-tools">
-                <FavoriteButton key={team.id + team.favorited} team={team} changed={changed} />
-                <button className="link-button" disabled={action.busy} onClick={() => setDialog('share')}>
+                <FavoriteButton key={team.id} team={team} changed={changed} />
+                <button type="button" className="link-button" disabled={chat.busy} onClick={() => setDialog('share')}>
                   <Icon name="share" size={17} />
                   分享
                 </button>
@@ -321,7 +324,14 @@ function TeamView({
         </div>
       </div>
       {dialog === 'join' && (
-        <Modal title={cap.can_join ? '确认加入队伍' : '申请加入队伍'} onClose={() => setDialog(undefined)}>
+        <Modal
+          title={cap.can_join ? '确认加入队伍' : '申请加入队伍'}
+          closeDisabled={action.busy}
+          onClose={() => {
+            action.clear()
+            setDialog(undefined)
+          }}
+        >
           <form
             className="form-grid"
             onSubmit={(e) => {
@@ -372,8 +382,8 @@ function TeamView({
             <Failure error={action.error} />
             <Conflicts team={team.id}>
               {(ready) => (
-                <button className="button primary" disabled={action.busy || !ready}>
-                  确认{cap.can_join ? '加入' : '申请'}
+                <button type="submit" className="button primary" aria-busy={action.busy} disabled={action.busy || !ready}>
+                  {action.busy ? '提交中…' : cap.can_join ? '确认加入' : '确认申请'}
                 </button>
               )}
             </Conflicts>

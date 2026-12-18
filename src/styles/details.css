@@ -316,3 +316,65 @@ dialog > .panel {
 @media (min-width: 720px) and (width < 900px) {
   .join-actions:not(:empty) { width: 580px; }
 }
+
+.team-controls .button {
+  min-height: 46px;
+  font-size: 1rem;
+  line-height: 1.4;
+  letter-spacing: .035em;
+}
+.team-controls .primary {
+  font-size: 1.067rem;
+  font-weight: 700;
+  box-shadow: 0 2px 4px rgb(22 79 67 / 16%);
+}
+.team-controls .recruitment-action-tools {
+  gap: 4px;
+}
+.team-controls .link-button {
+  font-size: .933rem;
+  font-weight: 600;
+  border-radius: 10px;
+  padding-inline: 2px;
+}
+.team-controls .favorite-toggle[aria-pressed='true'] {
+  background: var(--blue-soft);
+  color: var(--blue-dark);
+}
+@media (hover: hover) {
+  .team-controls .link-button:not(:disabled):hover {
+    background: var(--blue-soft);
+    color: var(--blue-dark);
+  }
+  .team-controls .primary:not(:disabled):hover {
+    box-shadow: 0 4px 10px rgb(22 79 67 / 24%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .team-controls .button:not(:disabled):active {
+    scale: .965;
+    box-shadow: inset 0 2px 4px rgb(23 33 53 / 16%);
+  }
+  .team-controls .favorite-toggle[aria-pressed='true']:not([aria-busy='true']) svg {
+    animation: saved-star 280ms ease-out;
+  }
+  @keyframes saved-star {
+    0% { scale: .82; }
+    50% { scale: 1.23; rotate: -12deg; }
+    100% { scale: 1; rotate: 0deg; }
+  }
+}
+
+body:has(.recruitment-page) {
+  min-width: 0;
+}
+@media (max-width: 359px) {
+  .team-controls .link-button {
+    gap: 3px;
+    font-size: .867rem;
+  }
+  .team-controls .join-actions .button {
+    padding-inline: 4px;
+    letter-spacing: normal;
+  }
+}
