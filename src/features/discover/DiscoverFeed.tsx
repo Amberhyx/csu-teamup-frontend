@@ -8,7 +8,7 @@ import { CampusScene } from './CampusScene'
 import { VerificationGuide } from './SearchResume'
 import type { Me } from '../../shared/model'
 import { query } from '../../shared/api'
-import { readFilters, timeOptions } from '../following/filters'
+import { readFilters } from '../following/filters'
 import { readFeed, type Feed, type Results } from './feed'
 
 type FeedProps = {
@@ -37,7 +37,6 @@ export function DiscoverFeed({
   tag,
   onTags,
   clear,
-  showAll,
   onSubscribe,
 }: FeedProps) {
   const [data, setData] = useState<Results>()
@@ -116,18 +115,6 @@ export function DiscoverFeed({
   }, [entry, active, data, busy, error])
   const scoped = scope !== 'all'
   const f = readFilters(path)
-  const relax = (
-    [
-      ['time', f.time && (timeOptions[f.time] || f.time)],
-      ['evening', f.evening && '晚上'],
-      ['fee_type', f.fee_type && '费用限制'],
-      ['location_type', f.location_type && '地点限制'],
-      ['join_mode', f.join_mode && '加入方式限制'],
-      ['hide_conflicts', f.hide_conflicts && '隐藏冲突'],
-      ['category', f.category && '分类限制'],
-      ['q', f.q && '关键词'],
-    ] as const
-  ).find(([, label]) => label)
   const undated = (team: Results['items'][number]) =>
     f.hide_conflicts && ['FLEXIBLE', 'RECURRING'].includes(team.time_type)
   const subscribe = active && (
@@ -182,24 +169,6 @@ export function DiscoverFeed({
             active && <VerificationGuide me={me} path={path} browse={() => void load()} explain={explain} />
           ) : (
             <>
-              {relax && (
-                <Link
-                  className="button primary"
-                  to={(() => {
-                    const params = new URLSearchParams(path.split('?')[1])
-                    params.delete(relax[0])
-                    params.delete('preferred_city_id')
-                    return '/?' + params.toString()
-                  })()}
-                >
-                  取消{relax[1]}
-                </Link>
-              )}
-              {scoped && !relax && (
-                <button className="button" onClick={showAll}>
-                  查看全部地区
-                </button>
-              )}
               <Link className="button" to={query('/publish', { category: f.category, keyword: f.q })}>
                 <Icon name="plus" size={17} />
                 发起招募
