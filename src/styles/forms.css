@@ -452,6 +452,21 @@ dialog.image-preview-dialog {
   background: var(--blue-soft);
   border-color: var(--blue);
 }
+.weekly-preview {
+  display: grid;
+  gap: 8px;
+}
+.weekly-preview > span {
+  font-size: .94rem;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  text-wrap: balance;
+}
+.weekly-preview > small {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  line-height: 1.6;
+}
 .publish-sections details summary {
   cursor: pointer;
   line-height: 1.6;

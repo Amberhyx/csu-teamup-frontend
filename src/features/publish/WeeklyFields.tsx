@@ -32,7 +32,7 @@ export function WeeklyPreview({ form, source }: Props) {
       : parsed.slots
   if (!slots.length) return null
   return (
-    <div className="stack panel">
+    <div className="panel weekly-preview">
       <strong>
         每周一次 · 共 {slots.length} 场{unchanged ? '待举行' : ''}
       </strong>
