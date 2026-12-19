@@ -15,12 +15,18 @@ export function WaitButton({
   role,
   reload,
   label,
+  onOpen,
+  refreshError,
+  refresh,
 }: {
   team: TeamSummary
   convert?: string
   role?: string
   reload: () => void
   label?: string
+  onOpen?: () => void
+  refreshError?: Error
+  refresh?: () => void
 }) {
   const [open, setOpen] = useState(false)
   const act = useAction()
@@ -47,8 +53,10 @@ export function WaitButton({
   return (
     <>
       <button
+        type="button"
         className="button primary"
         onClick={() => {
+          onOpen?.()
           act.clear()
           setOpen(true)
         }}
@@ -60,10 +68,12 @@ export function WaitButton({
           <p role="status">邮件偏好保存失败。你已在候补队列中，站内提醒正常。</p>
           <button
             className="button primary"
+            type="button"
+            aria-busy={act.busy}
             disabled={act.busy}
             onClick={() => void act.run(() => saveEmail(retry.id, retry.offers))}
           >
-            仅重试邮件设置
+            {act.busy ? '保存邮件设置中…' : '仅重试邮件设置'}
           </button>
           <button className="button" disabled={act.busy} onClick={() => finish(retry.id)}>
             查看候补
@@ -76,6 +86,7 @@ export function WaitButton({
               className="form-grid"
               onSubmit={(e) => {
                 e.preventDefault()
+                if (act.busy || refreshError) return
                 const fields = new FormData(e.currentTarget)
                 void act.run(async () => {
                   const result = await command<{ id: string }>('/recruitments/' + team.id + '/waitlist', {
@@ -103,54 +114,60 @@ export function WaitButton({
               <small>
                 站内提醒已开启，可在「消息」的「待处理」中确认。邮件提醒需绑定邮箱，并遵循免打扰设置。
               </small>
-              {settings.data && !settings.error && (
-                <label className="check-label">
+              <div className="wait-preferences">
+                <label className="check-label" aria-busy={settings.loading} aria-hidden={!!settings.error}>
                   <input
+                    key={settings.data ? 'loaded' : 'loading'}
                     type="checkbox"
                     name="offers"
-                    defaultChecked={settings.data.offers}
-                    disabled={act.busy}
+                    defaultChecked={settings.data?.offers}
+                    disabled={act.busy || !settings.data || !!settings.error}
                   />
                   为本次和今后的候补邀约开启邮件提醒
                 </label>
-              )}
-              {settings.error && (
-                <p>
-                  暂时无法读取邮件设置，登记将保留原偏好。
-                  <button type="button" className="link-button" onClick={settings.reload}>
-                    重试
-                  </button>
-                </p>
-              )}
+                {settings.error && (
+                  <div role="alert">
+                    邮件设置读取失败
+                    <button type="button" className="link-button accent" disabled={act.busy} onClick={settings.reload}>
+                      重试
+                    </button>
+                  </div>
+                )}
+              </div>
+              <small role="status">
+                {settings.loading ? '读取中，登记将沿用原偏好。' : '未修改时沿用原偏好。'}
+              </small>
               <p>招募截止 · 北京时间 {dateLabel(team.deadline, true)}</p>
               {convert && (
                 <p className="banner">
                   转候补将结束本次申请，暂时保留的标记也会清除。关闭此窗口可保留原申请。
                 </p>
               )}
-              {team.role_availability && (
-                <>
-                  <RoleSummary team={team} />
-                  <RoleChoice team={team} label="候补角色" />
-                  {direct && <small>只按所选岗位的空位顺序补位，其他岗位空出时保留原顺位。</small>}
-                </>
-              )}
-              {!direct && (
-                <>
-                  <small>以下内容仅向现任队长展示，可留空。</small>
-                  {!team.role_availability && (
-                    <Field label="候补角色">
-                      <input name="role" defaultValue={role} maxLength={30} />
+              <fieldset className="form-grid wait-fields" disabled={act.busy}>
+                {team.role_availability && (
+                  <>
+                    <RoleSummary team={team} />
+                    <RoleChoice team={team} label="候补角色" />
+                    {direct && <small>只按所选岗位的空位顺序补位，其他岗位空出时保留原顺位。</small>}
+                  </>
+                )}
+                {!direct && (
+                  <>
+                    <small>以下内容仅向现任队长展示，可留空。</small>
+                    {!team.role_availability && (
+                      <Field label="候补角色">
+                        <input name="role" defaultValue={role} maxLength={30} />
+                      </Field>
+                    )}
+                    <Field label="候补技能（逗号分隔）">
+                      <input name="skills" maxLength={210} />
                     </Field>
-                  )}
-                  <Field label="候补技能（逗号分隔）">
-                    <input name="skills" maxLength={210} />
-                  </Field>
-                </>
-              )}
-              <Failure error={act.error} />
-              <button className="button primary" disabled={act.busy}>
-                确认登记候补
+                  </>
+                )}
+              </fieldset>
+              <Failure error={refreshError || act.error} retry={refreshError ? refresh : undefined} />
+              <button type="submit" className="button primary" aria-busy={act.busy} disabled={act.busy || !!refreshError}>
+                {act.busy ? '登记中…' : '确认登记候补'}
               </button>
             </form>
           </Modal>

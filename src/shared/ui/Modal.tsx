@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Section } from './Layout'
 
 export function Modal({
@@ -18,6 +18,19 @@ export function Modal({
 }) {
   const [closing, setClosing] = useState(false)
   const close = useRef(onClose)
+  const dialog = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    const element = dialog.current!
+    const trigger = document.activeElement
+    element.showModal()
+    return () => {
+      // Close before React removes the dialog so native focus restoration can run.
+      element.close()
+      if (document.activeElement === document.body && trigger instanceof HTMLElement && trigger.isConnected) {
+        trigger.focus({ preventScroll: true })
+      }
+    }
+  }, [])
   useEffect(() => {
     close.current = onClose
   })
@@ -38,9 +51,7 @@ export function Modal({
     <dialog
       className={className}
       data-closing={closing || undefined}
-      ref={(element) => {
-        if (element && !element.open) element.showModal()
-      }}
+      ref={dialog}
       aria-label={title}
       onClick={(event) => {
         if (!onBackdropClick || event.target !== event.currentTarget) return

@@ -37,7 +37,7 @@ export function TeamCard({ team }: { team: Recruitment }) {
             {open ? '缺 ' + team.remaining_count + ' 人' : statusNames[team.status] || team.status}
           </strong>
           {(team.activity_status === 'ACTIVE' || team.favorited) && (
-            <FavoriteButton key={team.id + team.favorited} team={team} compact />
+            <FavoriteButton key={team.id} team={team} compact />
           )}
         </div>
       </div>
