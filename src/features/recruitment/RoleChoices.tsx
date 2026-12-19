@@ -47,8 +47,11 @@ export function RoleChoice({ team, label, selected, update, availableOnly, exclu
   )
 }
 
-export function JoinRoles({ team }: { team: TeamSummary }) {
-  const [id, setID] = useState('')
+export function JoinRoles({ team, id, setID }: {
+  team: TeamSummary
+  id: string
+  setID: (value: string) => void
+}) {
   const [flexible, setFlexible] = useState(false)
   const direct = team.join_mode === 'DIRECT'
   const roles = offeredRoles(team)

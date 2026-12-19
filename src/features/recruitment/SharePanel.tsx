@@ -6,6 +6,13 @@ import { Field } from '../../shared/ui/Field'
 import { Modal } from '../../shared/ui/Modal'
 import { makePoster, shareContent, type ShareData } from './sharePoster'
 
+type ShareMode = 'link' | 'text' | 'poster'
+const actions: [ShareMode, string, string][] = [
+  ['link', '复制链接', '复制中…'],
+  ['text', '复制文案', '复制中…'],
+  ['poster', '生成海报', '生成中…'],
+]
+
 export function SharePanel({ id, close }: { id: string; close: () => void }) {
   const path = '/recruitments/' + id + '/share'
   const state = useResource<ShareData>(path)
@@ -15,9 +22,12 @@ export function SharePanel({ id, close }: { id: string; close: () => void }) {
   const [manual, setManual] = useState('')
   const [stale, setStale] = useState(false)
   const action = useAction()
+  const [mode, setMode] = useState<ShareMode>()
   const data = current || state.data
   const content = data && shareContent(data)
-  function choose(mode: 'link' | 'text' | 'poster') {
+  function choose(mode: ShareMode) {
+    if (action.busy) return
+    setMode(mode)
     setHint('')
     setManual('')
     setPoster('')
@@ -34,6 +44,7 @@ export function SharePanel({ id, close }: { id: string; close: () => void }) {
       setCurrent(latest)
       if (mode === 'poster') {
         setPoster(await makePoster(latest))
+        setHint('海报已生成')
         return
       }
       const material = shareContent(latest)
@@ -74,17 +85,25 @@ export function SharePanel({ id, close }: { id: string; close: () => void }) {
             </Field>
             {!data?.public && <small>受限招募只分享通用邀请。收到链接的同学须满足可见条件。</small>}
             <div className="inline wrap">
-              <button className="button" disabled={action.busy} onClick={() => choose('link')}>
-                复制链接
-              </button>
-              <button className="button" disabled={action.busy} onClick={() => choose('text')}>
-                复制文案
-              </button>
-              <button className="button primary" disabled={action.busy} onClick={() => choose('poster')}>
-                生成海报
-              </button>
+              {actions.map(([id, label, progress]) => {
+                const busy = action.busy && mode === id
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={id === 'poster' ? 'button primary' : 'button'}
+                    disabled={action.busy}
+                    aria-busy={busy}
+                    onClick={() => choose(id)}
+                  >
+                    {busy ? progress : label}
+                  </button>
+                )
+              })}
             </div>
-            {hint && <small role="status">{hint}</small>}
+            <small role="status" className={hint ? undefined : 'sr-only'}>
+              {action.busy ? (mode === 'poster' ? '正在生成海报…' : '正在复制…') : hint}
+            </small>
             {manual && (
               <Field label="浏览器无法直接复制，请全选后手动复制">
                 <textarea

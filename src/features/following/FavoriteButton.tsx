@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { ApiError, student } from '../../shared/api'
 import { useAction, useCommand, useSession } from '../../shared/hooks'
 import { type Recruitment } from '../../shared/model'
 import { loginPath } from '../../shared/navigation'
@@ -22,6 +23,8 @@ export function FavoriteButton({
   const navigate = useNavigate()
   const [change, setChange] = useState<{ source: Recruitment; saved: boolean }>()
   const saved = change?.source === team ? change.saved : team.favorited
+  const button = useRef<HTMLButtonElement>(null)
+  const [target, setTarget] = useState(false)
   const action = useAction()
   const command = useCommand()
   const confirm =
@@ -34,7 +37,12 @@ export function FavoriteButton({
     next.delete('save_team')
     setParams(next, { replace: true, preventScrollReset: true })
   }
-  function save(enable: boolean) {
+  async function matches(enable: boolean) {
+    const latest = await student.getJson<Recruitment>('/recruitments/' + team.id)
+    return Boolean(latest.favorited) === enable
+  }
+  function save(enable: boolean, retry = false) {
+    if (action.busy) return
     if (!session) {
       const next = new URLSearchParams(params)
       next.set('save_team', team.id)
@@ -42,7 +50,22 @@ export function FavoriteButton({
       return
     }
     void action.run(async () => {
-      await command('/me/favorites/' + team.id, {}, enable ? 'PUT' : 'DELETE')
+      // A lost response may hide a successful write. Retry the original intent.
+      setTarget(enable)
+      if (!retry || !(await matches(enable))) {
+        try {
+          await command('/me/favorites/' + team.id, {}, enable ? 'PUT' : 'DELETE')
+        } catch (error) {
+          if (error instanceof ApiError && error.status < 500) throw error
+          if (!(await matches(enable).catch(() => false))) throw error
+        }
+      }
+      if (enable && !saved && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        button.current?.querySelector('svg')?.animate(
+          [{ scale: '.85' }, { scale: '1.2', rotate: '-10deg' }, { scale: '1', rotate: '0deg' }],
+          { duration: 250, easing: 'ease-out' },
+        )
+      }
       setChange({ source: team, saved: enable })
       changed?.()
       if (confirm) clear()
@@ -52,13 +75,14 @@ export function FavoriteButton({
   return (
     <>
       <button
+        ref={button}
         type="button"
         className={'favorite-toggle ' + (compact ? 'icon-button' : 'link-button')}
         title={label}
-        aria-label={compact ? label + ' ' + team.title : label}
+        aria-label={compact ? '收藏 ' + team.title : '收藏'}
         aria-pressed={saved}
         aria-busy={action.busy}
-        disabled={action.busy}
+        aria-disabled={action.busy}
         onClick={() => save(!saved)}
       >
         <Icon name="star" size={17} />
@@ -70,15 +94,21 @@ export function FavoriteButton({
             <p>{team.title}</p>
             <p>收藏后可在「我的收藏」查看最新状态，单独设置提醒。</p>
             <Failure error={action.error} />
-            <button type="button" className="button primary" aria-busy={action.busy} disabled={action.busy} onClick={() => save(true)}>
+            <button
+              type="button"
+              className="button primary"
+              aria-busy={action.busy}
+              disabled={action.busy}
+              onClick={() => save(true, !!action.error)}
+            >
               {action.busy ? '收藏中…' : '确认收藏'}
             </button>
           </div>
         </Modal>
       ) : (
-        action.error && (
-          <Modal title="收藏未更新" onClose={action.clear}>
-            <Failure error={action.error} retry={() => save(!saved)} />
+        action.error && Boolean(saved) !== target && (
+          <Modal title="请核对收藏状态" onClose={action.clear}>
+            <Failure error={action.error} retry={() => save(target, true)} />
           </Modal>
         )
       )}

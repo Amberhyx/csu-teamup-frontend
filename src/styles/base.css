@@ -272,7 +272,7 @@ button.action,
   font-weight: 500;
   letter-spacing: 0.025em;
 }
-button:disabled[aria-busy='true'] {
+button:is(:disabled, [aria-disabled='true'])[aria-busy='true'] {
   cursor: progress;
   opacity: .84;
 }
@@ -301,7 +301,7 @@ button.primary {
   background: var(--blue);
   color: #fff;
 }
-.button.primary:hover,
+.button.primary:hover:where(:not(:disabled)),
 button.primary:hover:where(:not(:disabled)) {
   background: var(--blue-dark);
 }
@@ -315,7 +315,7 @@ button.warn {
   color: var(--orange);
   background: #fff1dd;
 }
-.button.warn:hover,
+.button.warn:hover:where(:not(:disabled)),
 button.warn:hover:where(:not(:disabled)) {
   background: #ffe4bd;
 }
@@ -337,8 +337,7 @@ button.warn:hover:where(:not(:disabled)) {
 .title-group > .icon-button {
   margin-left: -10px;
 }
-.link-button:hover,
-.icon-button:hover:where(:not(:disabled)) {
+:is(.link-button, .icon-button):hover:where(:not(:disabled, [aria-disabled='true'])) {
   color: var(--blue-dark);
 }
 .link-button.accent {
@@ -366,12 +365,12 @@ button.warn:hover:where(:not(:disabled)) {
       color 160ms ease,
       box-shadow 160ms ease,
       opacity 140ms ease,
-      scale 130ms ease-out;
+      scale 180ms ease-out;
   }
-  :is(.button, button.action, .segments button, .choice-grid button, .link-button, .icon-button):enabled:active,
+  :is(.button, button.action, .segments button, .choice-grid button, .link-button, .icon-button):enabled:not([aria-disabled='true']):active,
   a:is(.button, .link-button, .icon-button):active {
     scale: .975;
-    transition-duration: 70ms;
+    transition-duration: 80ms;
   }
   .favorite-toggle[aria-busy='true'] svg {
     animation: favorite-pulse 700ms ease-in-out infinite alternate;

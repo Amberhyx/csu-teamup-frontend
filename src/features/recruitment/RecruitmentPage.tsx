@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError, event, query, student } from '../../shared/api'
 import { SharePanel } from './SharePanel'
@@ -20,6 +20,7 @@ import { ContactsPanel, type ContactPhase } from './ContactsPanel'
 import { Manage } from './Manage'
 import { TeamFacts } from './TeamFacts'
 import { JoinRoles, RoleSummary } from './RoleChoices'
+import { isFull } from './roles'
 import { RespondRole } from './RoleOffers'
 import { WaitButton } from '../waitlist/WaitButton'
 import { FavoriteButton } from '../following/FavoriteButton'
@@ -53,7 +54,7 @@ export default function RecruitmentPage({
         ) : (
           <Failure error={resource.error} retry={resource.reload} />
         )}
-        {resource.data && !resource.error && (
+        {resource.data && (
           <TeamView
             key={resource.data.id}
             source={resource}
@@ -97,15 +98,46 @@ function TeamView({
   const navigate = useNavigate()
   const teamPath = '/recruitments/' + team.id
   const cap = team.capabilities
-  const [dialog, setDialog] = useState<'join' | 'leave' | 'share' | 'manage'>()
+  const [dialog, setDialog] = useState<'join' | 'apply' | 'leave' | 'share' | 'manage'>()
   const [contactPhase, setContactPhase] = useState<ContactPhase>(startContacts ? 'open' : 'closed')
   const [result, setResult] = useState(success || '')
+  const [roleId, setRoleId] = useState('')
+  const [verifyAfter, setVerifyAfter] = useState(0)
+  // Only a read started after the write can authorize another submission.
+  const verifying = (source.requestedAt ?? 0) < verifyAfter
+  const direct = dialog === 'join'
+  const allowed = direct ? cap.can_join : cap.can_apply
+  const blocked = !allowed || verifying || !!source.error || (direct && isFull(team, roleId))
   const action = useAction()
   const chat = useAction()
   const command = useCommand()
   const active = team.activity_status === 'ACTIVE'
   const member = cap.reason === 'already_member' || cap.can_manage || cap.can_leave
   const pending = cap.reason === 'PENDING'
+  const chatIntent = useRef(0)
+  // A later action (including leaving the page) supersedes a pending chat redirect.
+  function cancelChatRedirect() {
+    chatIntent.current++
+  }
+  useEffect(() => cancelChatRedirect, [here.key])
+  function openChat() {
+    const intent = ++chatIntent.current
+    void chat.run(async () => {
+      try {
+        const conversation = await startConversation(team.id)
+        if (!conversation.can_send) throw new Error('暂时无法私聊，可查看队伍日程和通知。')
+        if (intent === chatIntent.current) navigate('/messages/' + conversation.id)
+      } catch (error) {
+        if (intent !== chatIntent.current) return
+        if (error instanceof ApiError && error.status >= 500) {
+          throw new Error('暂时无法打开私聊，请稍后重试。', { cause: error })
+        }
+        throw error
+      }
+    })
+  }
+  const chatLabel = member && team.contact_mode === 'IN_APP' ? '联系队长' : '私聊发起人'
+  const full = team.status === 'FULL'
 
   return (
     <>
@@ -124,11 +156,15 @@ function TeamView({
           <span className={'badge ' + (team.status === 'OPEN' ? 'green' : '')}>
             {team.status === 'OPEN'
               ? '招募中 · 缺 ' + team.remaining_count + ' 人'
-              : statusNames[team.status] || team.status}
+              : full && cap.wait_id
+                ? '已招满 · 已登记候补'
+                : full && cap.can_wait
+                  ? '已招满 · 可候补'
+                  : statusNames[team.status] || team.status}
           </span>
           {active ? (
             <>
-              <TeamFacts team={team} confirmed={team.confirmed_count} showIcons />
+              <TeamFacts team={team} confirmed={team.confirmed_count} full={full} showIcons />
               <RoleSummary team={team} skills />
               {team.role_offer && (
                 <RespondRole
@@ -213,24 +249,19 @@ function TeamView({
           </Section>
           {active && (
             <Section title="队伍操作" className="team-controls">
-              <Failure error={chat.error} />
               <div className="join-actions">
+                <Failure error={chat.error} retry={openChat} />
                 {session && me?.account.id && team.owner.id !== me.account.id && (
                   <button
                     className="button"
                     type="button"
                     aria-busy={chat.busy}
                     disabled={chat.busy}
-                    onClick={() =>
-                      void chat.run(async () => {
-                        const conversation = await startConversation(team.id)
-                        if (!conversation.can_send) throw new Error('暂时无法私聊，可查看队伍日程和通知。')
-                        navigate('/messages/' + conversation.id)
-                      })
-                    }
+                    aria-label={chat.busy ? '正在打开私聊' : chatLabel}
+                    onClick={openChat}
                   >
                     <Icon name="message" size={17} />
-                    {chat.busy ? '正在打开私聊…' : member && team.contact_mode === 'IN_APP' ? '联系队长' : '私聊发起人'}
+                    {chat.busy ? '连接中…' : chatLabel}
                   </button>
                 )}
                 {cap.can_manage && (
@@ -246,11 +277,22 @@ function TeamView({
                 {active && session && me && cap.reason === 'campus_verification_required' && (
                   <ContinueAfterVerification id={team.id} me={me} />
                 )}
-                {(cap.can_apply || cap.can_join) && (
-                  <button className="button primary" disabled={chat.busy} onClick={() => setDialog('join')}>
+                {(cap.can_apply || cap.can_join) && (verifying || source.error ? (
+                  <button className="button primary" disabled={!source.error} onClick={source.reload}>
+                    {source.error ? '重新核对名额' : '核对中…'}
+                  </button>
+                ) : (
+                  <button
+                    className="button primary"
+                    onClick={() => {
+                      cancelChatRedirect()
+                      setRoleId('')
+                      setDialog(cap.can_join ? 'join' : 'apply')
+                    }}
+                  >
                     {cap.can_join ? '直接加入' : '申请加入'}
                   </button>
-                )}
+                ))}
                 {cap.can_manage && active && team.recruit_status !== 'CLOSED' && (
                   <Link className="button" to={teamPath + '/waitlist'}>
                     管理候补
@@ -261,7 +303,16 @@ function TeamView({
                     处理已有邀请
                   </Link>
                 )}
-                {cap.can_wait && <WaitButton team={team} convert={cap.convert_id} reload={changed} />}
+                {cap.can_wait && !cap.wait_id && (
+                  <WaitButton
+                    team={team}
+                    convert={cap.convert_id}
+                    reload={changed}
+                    onOpen={cancelChatRedirect}
+                    refreshError={source.error}
+                    refresh={source.reload}
+                  />
+                )}
                 {cap.wait_id && (
                   <Link className="button primary" to={'/me/applications?tab=waitlist&focus=' + cap.wait_id}>
                     查看我的候补
@@ -305,7 +356,14 @@ function TeamView({
               </div>
               <div className="recruitment-action-tools">
                 <FavoriteButton key={team.id} team={team} changed={changed} />
-                <button type="button" className="link-button" disabled={chat.busy} onClick={() => setDialog('share')}>
+                <button
+                  type="button"
+                  className="link-button"
+                  onClick={() => {
+                    cancelChatRedirect()
+                    setDialog('share')
+                  }}
+                >
                   <Icon name="share" size={17} />
                   分享
                 </button>
@@ -323,9 +381,9 @@ function TeamView({
           )}
         </div>
       </div>
-      {dialog === 'join' && (
+      {(dialog === 'join' || dialog === 'apply') && (
         <Modal
-          title={cap.can_join ? '确认加入队伍' : '申请加入队伍'}
+          title={direct ? '确认加入队伍' : '申请加入队伍'}
           closeDisabled={action.busy}
           onClose={() => {
             action.clear()
@@ -336,13 +394,14 @@ function TeamView({
             className="form-grid"
             onSubmit={(e) => {
               e.preventDefault()
+              if (action.busy || blocked) return
               const fields = new FormData(e.currentTarget)
               const message = String(fields.get('message') || '').trim()
               const intended_role = String(fields.get('intended_role') || '').trim()
               void action.run(async () => {
-                if (!cap.can_join && !message) throw new Error('请填写 1 至 300 字申请留言，不能只有空格。')
+                if (!direct && !message) throw new Error('请填写 1 至 300 字申请留言，不能只有空格。')
                 const response = await command<Application>(
-                  teamPath + (cap.can_join ? '/join' : '/applications'),
+                  teamPath + (direct ? '/join' : '/applications'),
                   {
                     version: team.version,
                     message,
@@ -351,7 +410,14 @@ function TeamView({
                     flexible: fields.has('flexible'),
                     confirm_conflict: fields.has('confirm_conflict'),
                   },
-                )
+                ).catch((error) => {
+                  if (!(error instanceof ApiError) || error.status >= 500 || error.status === 409) {
+                    setVerifyAfter(performance.now())
+                    source.reload()
+                  }
+                  throw error
+                })
+                setVerifyAfter(performance.now())
                 setDialog(undefined)
                 changed()
                 setResult(
@@ -361,7 +427,7 @@ function TeamView({
                       ? '已加入队伍，点击「联系队长」发起站内私聊。'
                       : '已加入队伍，可以查看联系方式。',
                 )
-                if (cap.can_join && team.contact_mode !== 'IN_APP') {
+                if (direct && team.contact_mode !== 'IN_APP') {
                   setContactPhase('open')
                   event('contact_opened', team.id)
                 }
@@ -369,24 +435,42 @@ function TeamView({
             }}
           >
             <p>确认活动条件后提交，队伍当前剩余 {team.remaining_count} 个名额。</p>
-            <JoinRoles team={team} />
-            <Field label={cap.can_join ? '加入留言（选填）' : '申请留言（必填）'} required={!cap.can_join}>
-              <textarea
-                name="message"
-                required={!cap.can_join}
-                maxLength={300}
-                rows={4}
-                placeholder="介绍你自己或说明能参与的时间"
-              />
-            </Field>
-            <Failure error={action.error} />
-            <Conflicts team={team.id}>
-              {(ready) => (
-                <button type="submit" className="button primary" aria-busy={action.busy} disabled={action.busy || !ready}>
-                  {action.busy ? '提交中…' : cap.can_join ? '确认加入' : '确认申请'}
-                </button>
-              )}
-            </Conflicts>
+            {source.error ? (
+              <div className="failure" role="alert">
+                暂时无法更新名额，已保留留言。
+                <button type="button" onClick={source.reload}>重试</button>
+              </div>
+            ) : verifying ? (
+              <p role="status">正在核对报名结果…</p>
+            ) : !allowed ? (
+              <p className="banner" role="status">
+                {member ? '你已加入这支队伍。' : pending ? '申请已提交，等待审核。' : '报名条件已变化，请返回详情查看最新状态。'}
+              </p>
+            ) : <Failure error={action.error} />}
+            <fieldset className="form-grid" disabled={action.busy || verifying || !allowed}>
+              <JoinRoles team={team} id={roleId} setID={setRoleId} />
+              <Field label={direct ? '加入留言（选填）' : '申请留言（必填）'} required={!direct}>
+                <textarea
+                  name="message"
+                  required={!direct}
+                  maxLength={300}
+                  rows={4}
+                  placeholder="介绍你自己或说明能参与的时间"
+                />
+              </Field>
+              <Conflicts team={team.id}>
+                {(ready) => (
+                  <button
+                    type="submit"
+                    className="button primary"
+                    aria-busy={action.busy}
+                    disabled={action.busy || blocked || !ready}
+                  >
+                    {action.busy ? '提交中…' : direct ? '确认加入' : '确认申请'}
+                  </button>
+                )}
+              </Conflicts>
+            </fieldset>
           </form>
         </Modal>
       )}

@@ -15,10 +15,12 @@ export function TeamFacts({
   team,
   confirmed,
   showIcons = false,
+  full = false,
 }: {
   team: Facts
   confirmed: number
   showIcons?: boolean
+  full?: boolean
 }) {
   const name = useCategoryName(team.category)
   const extra = extraFacts(team).filter(
@@ -33,7 +35,7 @@ export function TeamFacts({
     ],
     ['招募截止', dateLabel(team.deadline), 'clock'],
     ['队伍人数', confirmed + ' / ' + team.capacity + ' 人', 'users'],
-    ['加入方式', team.join_mode === 'DIRECT' ? '直接加入' : '申请审核', 'shield'],
+    ['加入方式', team.join_mode === 'DIRECT' ? (full ? '有空位时直接加入' : '直接加入') : '申请审核', 'shield'],
     [
       '活动费用',
       [feeNames[team.fee_type], team.fee_type !== 'FREE' ? team.fee_note : ''].filter(Boolean).join(' · '),
