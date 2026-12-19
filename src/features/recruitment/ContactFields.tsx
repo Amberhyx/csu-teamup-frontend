@@ -1,19 +1,22 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { contactNames, type Contact } from '../../shared/model'
 import { Field } from '../../shared/ui/Field'
 import { ImageUpload } from '../../shared/ui/ImageUpload'
 import { Options } from '../publish/Options'
 
 export function ContactFields({
+  openPickerOnQr,
   contacts,
   onChange,
   onPendingChange,
 }: {
   contacts: Contact[]
+  openPickerOnQr?: boolean
   onChange: (value: Contact[]) => void
   onPendingChange?: (delta: number) => void
 }) {
   const [uploading, setUploading] = useState(0)
+  const pendingPicker = useRef<number | null>(null)
   function update(index: number, contact: Contact) {
     onChange(contacts.map((current, position) => (position === index ? contact : current)))
   }
@@ -76,10 +79,19 @@ export function ContactFields({
             disabled={uploading > 0}
             value={contact.type}
             options={contactNames}
-            update={(type) => update(index, { type })}
+            update={(type) => {
+              pendingPicker.current = openPickerOnQr && type.endsWith('_QR') ? index : null
+              update(index, { type })
+            }}
           />
           {contact.type.endsWith('_QR') ? (
             <ImageUpload
+              inputRef={(input) => {
+                if (input && pendingPicker.current === index) {
+                  pendingPicker.current = null
+                  input.click()
+                }
+              }}
               purpose="CONTACT"
               label="联系二维码"
               ids={contact.asset_id ? [contact.asset_id] : []}

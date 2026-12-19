@@ -1,4 +1,4 @@
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useResource } from '../../shared/hooks'
 import {
   type Draft,
@@ -13,6 +13,7 @@ import { Header } from '../../shared/ui/Layout'
 import { Editor } from './Editor'
 
 export default function Publish({ me, error, reloadMe }: { me?: Me; error?: Error; reloadMe: () => void }) {
+  const location = useLocation()
   const [params] = useSearchParams()
   const { id } = useParams()
   const draftId = params.get('draft')
@@ -74,7 +75,7 @@ export default function Publish({ me, error, reloadMe }: { me?: Me; error?: Erro
   }
   return (
     <Editor
-      key={id || params.toString() || 'new'}
+      key={location.key}
       draft={draft}
       source={source.data}
       entry={draft ? 'DRAFT' : reuse ? 'HISTORY' : initial ? 'TEMPLATE' : sample ? 'EXAMPLE' : 'BLANK'}

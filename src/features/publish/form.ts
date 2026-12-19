@@ -47,7 +47,13 @@ const inputDateTime = new Intl.DateTimeFormat('en-GB', {
   minute: '2-digit',
   hourCycle: 'h23',
 })
-export const toApiDate = (value: string) => (value ? new Date(value + '+08:00').toISOString() : null)
+export function toApiDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/.test(value)) return null
+  const date = new Date(value + '+08:00')
+  if (!Number.isFinite(date.getTime())) return null
+  const iso = date.toISOString()
+  return toInputDate(iso) === value.slice(0, 16) ? iso : null
+}
 export const weekdayOf = (date: string) => new Date(date + 'T00:00:00Z').getUTCDay() || 7
 export function weeklySchedule(form: RecruitInput) {
   const day = toInputDate(form.start_at).slice(0, 10)
@@ -74,7 +80,7 @@ export function toInputDate(value?: string | null) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
   const parts = Object.fromEntries(inputDateTime.formatToParts(date).map((part) => [part.type, part.value]))
-  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`
+  return `${parts.year.padStart(4, '0')}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`
 }
 export const list = (value: string) =>
   value

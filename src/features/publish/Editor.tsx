@@ -1,3 +1,5 @@
+import { PublishDate } from './PublishDate'
+import { examples } from './examples'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import {
@@ -56,6 +58,9 @@ export function Editor(props: EditorProps) {
     publish,
     payload,
   } = useRecruitEditor(props)
+  const example = examples[form.category] || examples.OTHER
+  const existing = (source ? source.confirmed_count - source.external_count : 1) + form.external_count
+  const remaining = Math.max(0, form.capacity - existing - (source?.reserved_count || 0))
   const text = (
     key: 'title' | 'description' | 'time_note' | 'location' | 'fee_note' | 'requirements',
     label: string,
@@ -65,6 +70,7 @@ export function Editor(props: EditorProps) {
   ) => {
     const props = {
       value: form[key],
+      placeholder: key === 'title' || key === 'description' ? '例如：' + example[key] : undefined,
       maxLength,
       'aria-invalid': Boolean(errors[key]),
       onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -80,17 +86,18 @@ export function Editor(props: EditorProps) {
   }
   const date = (key: 'start_at' | 'end_at' | 'deadline', label: string, required = false) => (
     <div id={'field-' + key}>
-      <Field label={label} error={errors[key]} required={required}>
-        <input
-          type="datetime-local"
-          value={toInputDate(form[key])}
-          onChange={(event) => {
-            const value = toApiDate(event.target.value)
-            if (key === 'deadline') update(key, value || undefined)
-            else update(key, value)
-          }}
-        />
-      </Field>
+      <PublishDate
+        label={label}
+        error={errors[key]}
+        required={required}
+        value={toInputDate(form[key])}
+        initial={key === 'end_at' ? toInputDate(form.start_at) : undefined}
+        onChange={(input) => {
+          const value = toApiDate(input)
+          if (key === 'deadline') update(key, value || undefined)
+          else update(key, value)
+        }}
+      />
     </div>
   )
 
@@ -124,7 +131,6 @@ export function Editor(props: EditorProps) {
         {!preview && !source && (
           <TemplateTools
             payload={payload}
-            categories={categories.data}
             origin={props.origin}
             initial={props.initial}
           />
@@ -286,8 +292,8 @@ export function Editor(props: EditorProps) {
                 <WeeklyFields form={form} update={update} error={errors.start_at} source={source} />
               ) : form.time_type === 'FIXED' ? (
                 <div className="columns date-columns">
-                  {date('start_at', '开始时间 *')}
-                  {date('end_at', '结束时间 *')}
+                  {date('start_at', '开始时间', true)}
+                  {date('end_at', '结束时间', true)}
                 </div>
               ) : (
                 text('time_note', '时间说明', 100, false, true)
@@ -347,18 +353,7 @@ export function Editor(props: EditorProps) {
                 </Field>
               </div>
               <p className="banner">
-                已有{' '}
-                {source
-                  ? source.confirmed_count - source.external_count + form.external_count
-                  : 1 + form.external_count}{' '}
-                人，
-                {Math.max(
-                  0,
-                  form.capacity -
-                    (source ? source.confirmed_count - source.external_count + source.reserved_count : 1) -
-                    form.external_count,
-                )}{' '}
-                个空位
+                还招 {remaining} 人 · 已有 {existing} 人
                 {!!source?.reserved_count && '，另有 ' + source.reserved_count + ' 席已为候补保留'}
               </p>
               {form.category === 'COMPETITION' && (
@@ -399,6 +394,7 @@ export function Editor(props: EditorProps) {
                 <div id="field-contacts" className="form-grid">
                   <p className="muted">联系方式仅当前有权限的成员可见，请避免把账号或二维码放进公开内容。</p>
                   <ContactFields
+                    openPickerOnQr
                     contacts={form.contacts}
                     onChange={(value) => update('contacts', value)}
                     onPendingChange={(delta) => setUploads((count) => count + delta)}
@@ -411,8 +407,27 @@ export function Editor(props: EditorProps) {
               <details>
                 <summary>招募标签（选填）</summary>
                 <div className="form-grid" style={{ marginTop: 12 }} id="field-tags">
+                  <div className="tag-examples" role="group" aria-label="推荐标签">
+                    {example.tags.map((tag) => {
+                      const selected = payload.tags.includes(tag)
+                      const next = selected
+                        ? payload.tags.filter((item) => item !== tag)
+                        : [...payload.tags, tag]
+                      return (
+                        <button
+                          type="button"
+                          key={tag}
+                          aria-pressed={selected}
+                          disabled={!selected && (next.length > 5 || next.join('、').length > 90)}
+                          onClick={() => setTags(next.join('、'))}
+                        >
+                          {tag}
+                        </button>
+                      )
+                    })}
+                  </div>
                   <Field label="标签（用顿号或逗号分隔）" error={errors.tags}>
-                    <input maxLength={90} value={tags} onChange={(e) => setTags(e.target.value)} />
+                    <input placeholder="最多 5 个，每个不超过 15 字" maxLength={90} value={tags} onChange={(e) => setTags(e.target.value)} />
                   </Field>
                 </div>
               </details>

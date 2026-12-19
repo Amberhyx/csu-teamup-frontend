@@ -85,12 +85,7 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: E
   const command = useCommand()
   const payload: RecruitInput = { ...form, tags: list(tags) }
   const dirty = JSON.stringify(payload) !== baseline
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      (dirty || uploads > 0) &&
-      !allowNavigation.current &&
-      currentLocation.pathname + currentLocation.search !== nextLocation.pathname + nextLocation.search,
-  )
+  const blocker = useBlocker(() => (dirty || uploads > 0) && !allowNavigation.current)
   const title = source ? '编辑招募' : seed ? '发布新招募' : '发布招募'
   const back = source
     ? '/recruitments/' + source.id

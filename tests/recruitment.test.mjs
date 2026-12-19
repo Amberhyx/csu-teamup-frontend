@@ -4,6 +4,14 @@ import { readFeed } from '../src/features/discover/feed.ts'
 import { blank, toApiDate, toInputDate, weeklySchedule, weekdayOf } from '../src/features/publish/form.ts'
 import { extraFacts, timeLabel } from '../src/shared/model.ts'
 
+test('时间转换拒绝非法日期和超长年份，保留北京时间的闰日与午夜', () => {
+  for (const value of ['', '10000-01-01T10:00', '2027-02-29T10:00', '2026-04-31T12:00', '2026-12-01T24:00']) {
+    assert.equal(toApiDate(value), null)
+  }
+  assert.equal(toApiDate('2028-02-29T00:00'), '2028-02-28T16:00:00.000Z')
+  assert.equal(toApiDate('2028-02-29T23:59:30'), '2028-02-29T15:59:30.000Z')
+})
+
 const weekly = {
   ...blank,
   time_type: 'WEEKLY',

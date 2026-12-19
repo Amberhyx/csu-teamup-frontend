@@ -2,14 +2,9 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { student } from '../../shared/api'
 import { useResource, useAction } from '../../shared/hooks'
-import {
-  categoryNames,
-  categoryOrder,
-  type Category,
-  type RecruitInput,
-  type RecruitTemplate,
-} from '../../shared/model'
+import { categoryNames, type RecruitInput, type RecruitTemplate } from '../../shared/model'
 import { Failure } from '../../shared/ui/Feedback'
+import { Icon } from '../../shared/ui/Icon'
 import { Field } from '../../shared/ui/Field'
 import { Section } from '../../shared/ui/Layout'
 import { Modal } from '../../shared/ui/Modal'
@@ -129,12 +124,10 @@ export function HistoryActions({ id }: { id: string }) {
 
 export function TemplateTools({
   payload,
-  categories,
   origin,
   initial,
 }: {
   payload: RecruitInput
-  categories?: Category[]
   origin?: string
   initial?: RecruitTemplate
 }) {
@@ -144,17 +137,40 @@ export function TemplateTools({
   const list = useResource<RecruitTemplate[]>(open ? path : null)
   return (
     <Section className="stack">
-      <div className="inline wrap">
+      <div className="template-actions">
         <button className="button" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
           选择模板
         </button>
-        <button type="button" className="link-button accent" onClick={() => setSaving(true)}>
+        <button
+          type="button"
+          className="button"
+          aria-haspopup="dialog"
+          aria-expanded={saving}
+          onClick={() => setSaving(true)}
+        >
           保存为模板
         </button>
-        <Link className="link-button" to="/me/templates">
+        <Link className="button" to="/me/templates">
           管理模板
         </Link>
       </div>
+      {open && (
+        <div className="template-options">
+          <Link to="/publish?blank=1">
+            <Icon name="plus" size={19} />
+            <span>空白发布</span>
+            <Icon name="chevron" size={16} />
+          </Link>
+          {list.data?.map((t) => (
+            <Link key={t.id} to={'/publish?template=' + t.id}>
+              <Icon name="clipboard" size={18} />
+              <span>{t.name}</span>
+              <Icon name="chevron" size={16} />
+            </Link>
+          ))}
+          <Failure error={list.error} retry={list.reload} />
+        </div>
+      )}
       {origin && (
         <div className="banner stack">
           <strong>{origin}</strong>
@@ -164,30 +180,6 @@ export function TemplateTools({
         </div>
       )}
       {saved && <small role="status">模板已保存</small>}
-      {open && (
-        <>
-          <div className="inline wrap">
-            <Link className="button" to="/publish?blank=1">
-              空白发布
-            </Link>
-            {list.data?.map((t) => (
-              <Link key={t.id} className="button" to={'/publish?template=' + t.id}>
-                {t.name}
-              </Link>
-            ))}
-          </div>
-          <Failure error={list.error} retry={list.reload} />
-          <strong>内置示例</strong>
-          {categoryOrder
-            .filter((code) => categories?.some((c) => c.enabled && c.code === code))
-            .map((code) => (
-              <Link className="panel stack" key={code} to={'/publish?example=' + code}>
-                <strong>{categoryNames[code]}示例</strong>
-                <small>{prompts[code]}</small>
-              </Link>
-            ))}
-        </>
-      )}
       {payload.category && <small>{prompts[payload.category]}</small>}
       {saving && (
         <SaveTemplate

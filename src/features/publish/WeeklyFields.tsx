@@ -1,3 +1,4 @@
+import { PublishDate } from './PublishDate'
 import { slotLabel, type Recruitment, type RecruitInput } from '../../shared/model'
 import { Field } from '../../shared/ui/Field'
 import { toApiDate, toInputDate, weekdayOf, weeklySchedule } from './form'
@@ -59,21 +60,24 @@ export function WeeklyFields({
   const end = toInputDate(form.end_at).slice(11)
   return (
     <div id="field-start_at" className="stack">
-      <Field label="首次日期与开始时刻" required error={error}>
-        <input
-          type="datetime-local"
-          value={first}
-          onChange={(e) => {
-            const value = e.target.value
-            update('start_at', toApiDate(value))
-            if (value) {
-              const date = value.slice(0, 10)
-              update('weekday', weekdayOf(date))
-              if (end) update('end_at', toApiDate(date + 'T' + end))
-            }
-          }}
-        />
-      </Field>
+      <PublishDate
+        label="首次日期与开始时刻"
+        required
+        error={error}
+        value={first}
+        onChange={(value) => {
+          const start = toApiDate(value)
+          update('start_at', start)
+          if (start) {
+            const date = value.slice(0, 10)
+            update('weekday', weekdayOf(date))
+            if (end) update('end_at', toApiDate(date + 'T' + end))
+          } else {
+            update('weekday', 0)
+            update('end_at', null)
+          }
+        }}
+      />
       <div className="columns">
         <Field label="星期" required>
           <select value={form.weekday || 0} onChange={(e) => update('weekday', Number(e.target.value))}>
@@ -87,22 +91,24 @@ export function WeeklyFields({
             ))}
           </select>
         </Field>
-        <Field label="结束时刻" required>
-          <input
-            type="time"
-            disabled={!day}
-            value={day ? end : ''}
-            onChange={(e) => update('end_at', e.target.value ? toApiDate(day + 'T' + e.target.value) : null)}
-          />
-        </Field>
-      </div>
-      <Field label="重复至（含当天）" required>
-        <input
-          type="date"
-          value={form.repeat_until || ''}
-          onChange={(e) => update('repeat_until', e.target.value)}
+        <PublishDate
+          label="结束时刻"
+          required
+          timeOnly
+          disabled={!day}
+          initial={first}
+          value={day ? end : ''}
+          onChange={time => update('end_at', time ? toApiDate(day + 'T' + time) : null)}
         />
-      </Field>
+      </div>
+      <PublishDate
+        label="重复至（含当天）"
+        required
+        dateOnly
+        initial={day}
+        value={form.repeat_until || ''}
+        onChange={(value) => update('repeat_until', value)}
+      />
       <small>每周同一天，最多 26 场。请在下方单独设置招募截止。</small>
       <WeeklyPreview form={form} source={source} />
     </div>
