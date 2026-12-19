@@ -1,18 +1,25 @@
 import { PNG } from 'pngjs'
 import { test, expect, button, link, dialog, checkView } from './fixture.mjs'
 
-test('B4 外部默认，主动切换站内，加入后联系现任队长', async ({ app }) => {
+test('B4 默认站内，验证外部联系后切回站内，加入后联系现任队长', async ({ app }) => {
   const owner = await app.page(1, true)
   await owner.goto('/publish')
-  await expect(button(owner, '填写外部联系方式')).toHaveAttribute('aria-pressed', 'true')
+  await expect(owner.locator('#composer-settings summary')).toContainText('站内联系')
   await button(owner.locator('#field-category'), '运动').click()
   await owner.locator('#field-title input').fill('站内自习小队')
   await owner.locator('#field-description textarea').fill('一起去本校图书馆看书学习，为期末做准备。')
   const day = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
+  await button(owner, '活动时间').click()
   await owner.locator('#field-start_at input').fill(day + 'T19:00')
   await owner.locator('#field-end_at input').fill(day + 'T21:00')
+  await button(owner, '确定').click()
+  await button(owner, '活动地点').click()
   await owner.locator('#field-location input').fill('校图书馆')
+  await button(owner, '确定').click()
+  await owner.locator('#composer-settings summary').click()
+  await button(owner, '填写外部联系方式').click()
   await owner.getByLabel('加入方式').selectOption('DIRECT')
+  await owner.locator('#composer-settings summary').click()
   await button(owner, '预览并发布').click()
   await expect(owner.locator('#field-contacts .field-error')).toBeVisible()
   await button(owner, '仅站内联系').click()

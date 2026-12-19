@@ -3,7 +3,7 @@ import { examples } from './examples'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import {
-  categoryIcons,
+  timeLabel,
   extraLabels,
   categoryNames,
   categoryOrder,
@@ -19,17 +19,21 @@ import { SecureImage } from '../../shared/ui/Media'
 import { Modal } from '../../shared/ui/Modal'
 import { ContactFields } from '../recruitment/ContactFields'
 import { TeamFacts } from '../recruitment/TeamFacts'
-import { joinModes, length, locations, timeTypes, toApiDate, toInputDate } from './form'
+import { joinModes, length, toApiDate, toInputDate } from './form'
 import { Options } from './Options'
 import { type EditorProps, useRecruitEditor } from './useRecruitEditor'
-import { TemplateTools } from './TemplateTools'
-import { WeeklyFields, WeeklyPreview } from './WeeklyFields'
+import { DraftPicker } from './DraftPicker'
+import { TemplateTools, SaveTemplate } from './TemplateTools'
+import { ScheduleSheet } from './ScheduleSheet'
+import './composer.css'
+import { WeeklyPreview } from './WeeklyFields'
 import { EditImpact } from './EditImpact'
 import { RolePlan, RolePreview } from './RolePlan'
 
 export function Editor(props: EditorProps) {
   const { source, me, reloadMe } = props
   const {
+    applySchedule,
     navigate,
     categories,
     form,
@@ -58,7 +62,17 @@ export function Editor(props: EditorProps) {
     publish,
     payload,
   } = useRecruitEditor(props)
-  const example = examples[form.category] || examples.OTHER
+  const [sheet, setSheet] = useState<'time' | 'place' | null>(null)
+  const [draftsOpen, setDraftsOpen] = useState(false)
+  const [savingTemplate, setSavingTemplate] = useState(false)
+  const [templateRevision, setTemplateRevision] = useState(0)
+  const example = form.seeking
+    ? {
+        title: '数学建模竞赛，编程手求组队',
+        description: '熟悉 Python 和数据分析，有校赛经验，希望和擅长建模、写作的队友一起备赛。',
+        tags: examples.COMPETITION.tags,
+      }
+    : examples[form.category] || examples.OTHER
   const existing = (source ? source.confirmed_count - source.external_count : 1) + form.external_count
   const remaining = Math.max(0, form.capacity - existing - (source?.reserved_count || 0))
   const text = (
@@ -70,7 +84,18 @@ export function Editor(props: EditorProps) {
   ) => {
     const props = {
       value: form[key],
-      placeholder: key === 'title' || key === 'description' ? '例如：' + example[key] : undefined,
+      placeholder:
+        key === 'title'
+          ? form.category
+            ? '例如：' + example.title
+            : '填写招募标题'
+          : key === 'description'
+            ? form.category
+              ? '例如：' + example.description
+              : '介绍一下活动内容，想找什么样的小伙伴…'
+            : key === 'time_note'
+              ? '至少 10 字'
+              : undefined,
       maxLength,
       'aria-invalid': Boolean(errors[key]),
       onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -79,28 +104,54 @@ export function Editor(props: EditorProps) {
     return (
       <div id={'field-' + key}>
         <Field label={label} error={errors[key]} required={required}>
-          {multiline ? <textarea rows={4} {...props} /> : <input {...props} />}
+          {multiline ? <textarea rows={3} {...props} /> : <input {...props} />}
         </Field>
       </div>
     )
   }
-  const date = (key: 'start_at' | 'end_at' | 'deadline', label: string, required = false) => (
-    <div id={'field-' + key}>
+  const reserved = source?.reserved_count || 0
+  const time = form.time_type === 'FIXED' && !form.start_at && !form.end_at ? '' : timeLabel(form)
+  const place =
+    form.location_type === 'ONLINE'
+      ? ['线上', form.location === '线上' ? '' : form.location].filter(Boolean).join(' · ')
+      : form.location
+  const extraSummary = [
+    ...Object.entries(form.extra)
+      .filter(([key]) =>
+        form.seeking
+          ? ['skills', 'goal'].includes(key)
+          : !form.role_plan?.length || !['role', 'skills'].includes(key),
+      )
+      .map(([, value]) => value.trim()),
+    ...payload.tags,
+    form.requirements ? '已填参与要求' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const settingsSummary = [
+    ...(!form.seeking ? [feeNames[form.fee_type], joinModes[form.join_mode as keyof typeof joinModes]] : []),
+    visibilityNames[form.visibility],
+    ...(form.seeking
+      ? [form.linked_card ? '已关联名片' : '', form.deadline ? '已设截止时间' : '默认展示 7 天']
+      : [
+          !source ? (form.contacts.length ? '外部联系' : '站内联系') : '',
+          form.external_count ? '已有队友 ' + form.external_count + ' 人' : '',
+          form.role_plan?.length ? '按角色招募' : '',
+          form.deadline ? '已设截止时间' : '',
+        ]),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const deadline = (
+    <div id="field-deadline">
       <PublishDate
-        label={label}
-        error={errors[key]}
-        required={required}
-        value={toInputDate(form[key])}
-        initial={key === 'end_at' ? toInputDate(form.start_at) : undefined}
-        onChange={(input) => {
-          const value = toApiDate(input)
-          if (key === 'deadline') update(key, value || undefined)
-          else update(key, value)
-        }}
+        label={form.seeking ? '求组队截止（选填）' : '招募截止（选填）'}
+        error={errors.deadline}
+        value={toInputDate(form.deadline)}
+        onChange={(v) => update('deadline', toApiDate(v) || undefined)}
       />
     </div>
   )
-
   return (
     <>
       <Header
@@ -119,8 +170,10 @@ export function Editor(props: EditorProps) {
             <button
               type="button"
               className="link-button"
+              aria-haspopup="dialog"
+              aria-expanded={draftsOpen}
               disabled={action.busy}
-              onClick={() => void navigate('/me/drafts')}
+              onClick={() => setDraftsOpen(true)}
             >
               草稿箱
             </button>
@@ -128,13 +181,6 @@ export function Editor(props: EditorProps) {
         }
       />
       <main className="page stack action-pad editor-page">
-        {!preview && !source && (
-          <TemplateTools
-            payload={payload}
-            origin={props.origin}
-            initial={props.initial}
-          />
-        )}
         {!me?.verification.verified && (
           <div className="banner">
             {info || '完成校园认证后即可发布招募，当前可以保存草稿。'}{' '}
@@ -165,7 +211,13 @@ export function Editor(props: EditorProps) {
           <>
             {source && impact && <EditImpact impact={impact} />}
             <Section title={form.title}>
-              {!source && (
+              {form.seeking && (
+                <p className="banner">
+                  个人求组队 · {visibilityNames[form.visibility]} ·{' '}
+                  {form.linked_card ? '关联已开启的名片' : '不关联名片'}
+                </p>
+              )}
+              {!source && !form.seeking && (
                 <p className="banner">
                   已确认 {1 + form.external_count} 人 · 可招募 {form.capacity - 1 - form.external_count} 人 ·{' '}
                   {visibilityNames[form.visibility]}
@@ -213,7 +265,7 @@ export function Editor(props: EditorProps) {
                 </dl>
               </Section>
             )}
-            {!source && (
+            {!source && !form.seeking && (
               <p className="banner">
                 {form.contact_mode === 'IN_APP'
                   ? '仅站内联系 · 成员可通过站内私聊联系你。'
@@ -222,11 +274,11 @@ export function Editor(props: EditorProps) {
             )}
           </>
         ) : (
-          <div className="stack publish-sections">
-            <Section title="这次想找谁" className="form-grid">
+          <div className="composer">
+            <div className="composer-copy">
               <fieldset id="field-category">
                 <legend>招募分类 *</legend>
-                <div className="choice-grid">
+                <div className="composer-categories">
                   {categoryOrder
                     .filter(
                       (code) =>
@@ -241,7 +293,6 @@ export function Editor(props: EditorProps) {
                         aria-pressed={form.category === code}
                         key={code}
                       >
-                        <Icon name={categoryIcons[code]} size={19} />
                         {categories.data?.find((item) => item.code === code)?.name || categoryNames[code]}
                       </button>
                     ))}
@@ -249,163 +300,155 @@ export function Editor(props: EditorProps) {
                 {errors.category && <small className="field-error">{errors.category}</small>}
                 <Failure error={categories.error} retry={categories.reload} />
               </fieldset>
-              {text('title', '招募标题', 40, false, true)}
-              {extraLabels[form.category] && (
-                <ExtraFields
-                  key={form.category}
-                  name={
-                    categories.data?.find((item) => item.code === form.category)?.name ||
-                    categoryNames[form.category]
-                  }
-                  fields={
-                    form.role_plan?.length
-                      ? Object.fromEntries(
-                          Object.entries(extraLabels[form.category]).filter(
-                            ([key]) => key !== 'role' && key !== 'skills',
-                          ),
-                        )
-                      : extraLabels[form.category]
-                  }
-                  values={form.extra}
-                  error={errors.extra}
-                  onChange={(values) => update('extra', values)}
+              {form.category === 'COMPETITION' && (
+                <fieldset>
+                  <legend>发布类型</legend>
+                  <div className="choice-grid competition-types">
+                    {['队伍招人', '个人求组队'].map((label, index) => (
+                      <button
+                        key={label}
+                        type="button"
+                        disabled={!!source}
+                        aria-pressed={!!form.seeking === (index === 1)}
+                        onClick={() => update('seeking', index === 1)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              {text('title', form.seeking ? '求组队标题' : '招募标题', 40, false, true)}
+              {text('description', form.seeking ? '个人经历与组队期望' : '活动说明', 2000, true, true)}
+              <div className="composer-media">
+                <small>{length(form.description)}/2000</small>
+                <ImageUpload
+                  label="活动图片（最多 3 张，每张 10 MB）"
+                  ids={form.asset_ids}
+                  purpose="RECRUITMENT"
+                  onPendingChange={(delta) => setUploads((count) => count + delta)}
+                  onChange={(ids) => update('asset_ids', ids)}
                 />
-              )}
-              {text('description', '活动说明', 2000, true, true)}
-              <small>{length(form.description)}/2000</small>
-              <ImageUpload
-                label="活动图片（最多 3 张，每张 10 MB）"
-                ids={form.asset_ids}
-                purpose="RECRUITMENT"
-                onPendingChange={(delta) => setUploads((count) => count + delta)}
-                onChange={(ids) => update('asset_ids', ids)}
-              />
-            </Section>
-            <Section title="何时、在哪见" className="form-grid">
-              <Options
-                label="活动时间"
-                value={form.time_type}
-                options={timeTypes}
-                update={(value) => update('time_type', value)}
-              />
-              {form.time_type === 'WEEKLY' ? (
-                <WeeklyFields form={form} update={update} error={errors.start_at} source={source} />
-              ) : form.time_type === 'FIXED' ? (
-                <div className="columns date-columns">
-                  {date('start_at', '开始时间', true)}
-                  {date('end_at', '结束时间', true)}
-                </div>
-              ) : (
-                text('time_note', '时间说明', 100, false, true)
-              )}
-              {form.time_type === 'RECURRING' && date('start_at', '首次活动（选填）')}
-              {['RECURRING', 'FLEXIBLE'].includes(form.time_type) && (
-                <small>
-                  时间待定，保留文字说明。确定时刻后可改为指定时间或每周重复，开启冲突提示和提醒。
-                </small>
-              )}
-              {source?.sessions?.length ? (
-                <div className="stack">
-                  <strong>活动地点 · {source.sessions[0].location || source.location}</strong>
-                  <small>可在队伍日程中单独调整某场地点，原有安排会保留。</small>
-                  <Link className="link-button accent" to={'/me/calendar?team_id=' + source.id}>
-                    选择场次更换地点
-                  </Link>
-                </div>
+              </div>
+            </div>
+            <div className="composer-core">
+              {form.seeking ? (
+                <>
+                  <div id="field-extra" className="seek-core">
+                    {Object.entries({
+                      name: '赛事名称',
+                      role: '意向角色',
+                    }).map(([key, label]) => (
+                      <Field key={key} label={label} required>
+                        <input
+                          placeholder="请填写"
+                          maxLength={200}
+                          value={form.extra[key] || ''}
+                          onChange={(e) => update('extra', { ...form.extra, [key]: e.target.value })}
+                        />
+                      </Field>
+                    ))}
+                    {errors.extra && <small className="field-error">{errors.extra}</small>}
+                  </div>
+                  {text('time_note', '可投入时间', 100, false, true)}
+                </>
               ) : (
                 <>
-                  <Options
-                    label="活动地点"
-                    value={form.location_type}
-                    options={locations}
-                    update={(value) => update('location_type', value)}
+                  <PickerRow
+                    label="活动时间"
+                    value={time}
+                    icon="clock"
+                    error={errors.start_at || errors.end_at || errors.time_note}
+                    onClick={() => setSheet('time')}
                   />
-                  {text(
-                    'location',
-                    form.location_type === 'ONLINE' ? '线上平台（选填）' : '公共活动地点',
-                    100,
-                    false,
-                    form.location_type === 'OFFLINE',
+                  {source?.sessions?.length ? (
+                    <div className="stack">
+                      <strong>活动地点 · {source.sessions[0].location || source.location}</strong>
+                      <small>可在队伍日程中单独调整某场地点，原有安排会保留。</small>
+                      <Link className="link-button accent" to={'/me/calendar?team_id=' + source.id}>
+                        选择场次更换地点
+                      </Link>
+                    </div>
+                  ) : (
+                    <PickerRow
+                      label="活动地点"
+                      value={place}
+                      icon="pin"
+                      error={errors.location}
+                      onClick={() => setSheet('place')}
+                    />
                   )}
+                  <div id="field-capacity">
+                    <Counter
+                      label="招募人数"
+                      value={remaining}
+                      min={source ? Math.max(0, 2 - existing - reserved) : 1}
+                      max={100 - existing - reserved}
+                      onChange={(value) => update('capacity', value + existing + reserved)}
+                    />
+                    {(source || form.external_count > 0) && (
+                      <small>
+                        已有人数 {existing} · 还招 {remaining} 人
+                        {reserved > 0 && ' · 候补预留 ' + reserved + ' 席'}
+                      </small>
+                    )}
+                    {errors.capacity && <small className="field-error">{errors.capacity}</small>}
+                  </div>
                 </>
               )}
-              <small>活动时间统一使用北京时间。</small>
-            </Section>
-            <Section title="招募规则" className="form-grid">
-              <div className="columns" id="field-capacity">
-                <Field label="队伍总人数（含发起人）" required error={errors.capacity}>
-                  <input
-                    type="number"
-                    min={2}
-                    max={100}
-                    value={form.capacity || ''}
-                    onChange={(e) => update('capacity', Number(e.target.value))}
+            </div>
+            <details className="composer-group" id="composer-extra">
+              <summary>
+                {form.seeking ? '补充个人信息' : '补充招募信息'}
+                <small>
+                  {extraSummary ||
+                    (form.seeking
+                      ? '擅长技能、参赛目标、标签'
+                      : (form.category && extraLabels[form.category]
+                          ? categoryNames[form.category] + '需求、'
+                          : '') + '参与要求、标签')}
+                </small>
+                <Icon name="down" />
+              </summary>
+              <div className="form-grid">
+                {!form.seeking && extraLabels[form.category] && (
+                  <ExtraFields
+                    key={form.category}
+                    name={
+                      categories.data?.find((item) => item.code === form.category)?.name ||
+                      categoryNames[form.category]
+                    }
+                    fields={
+                      form.role_plan?.length
+                        ? Object.fromEntries(
+                            Object.entries(extraLabels[form.category]).filter(
+                              ([key]) => key !== 'role' && key !== 'skills',
+                            ),
+                          )
+                        : extraLabels[form.category]
+                    }
+                    values={form.extra}
+                    error={errors.extra}
+                    onChange={(values) => update('extra', values)}
                   />
-                </Field>
-                <Field label="已有队友（不含发起人）">
-                  <input
-                    type="number"
-                    min={0}
-                    max={99}
-                    value={form.external_count}
-                    onChange={(e) => update('external_count', Number(e.target.value))}
-                  />
-                </Field>
-              </div>
-              <p className="banner">
-                还招 {remaining} 人 · 已有 {existing} 人
-                {!!source?.reserved_count && '，另有 ' + source.reserved_count + ' 席已为候补保留'}
-              </p>
-              {form.category === 'COMPETITION' && (
-                <RolePlan form={form} source={source} update={(roles) => update('role_plan', roles)} />
-              )}
-              {date('deadline', '招募截止（选填）')}
-              <small>
-                {form.time_type === 'WEEKLY'
-                  ? '招募截止仅决定还能否报名。留空默认至最后一场结束，最长 90 天。'
-                  : form.time_type === 'FIXED'
-                    ? '留空默认招募至活动结束，最长 90 天。'
-                    : '留空默认在发布后 7 天截止，最长 90 天。'}
-              </small>
-              <Options
-                label="加入方式"
-                value={form.join_mode}
-                options={joinModes}
-                disabled={Boolean(source)}
-                update={(value) => update('join_mode', value)}
-              />
-              <Options
-                label="费用"
-                value={form.fee_type}
-                options={feeNames}
-                update={(value) => update('fee_type', value)}
-              />
-              {form.fee_type !== 'FREE' && text('fee_note', '费用项目及金额', 200, false, true)}
-              {text('requirements', '参与要求（选填）', 500, true)}
-            </Section>
-            <Section title={source ? '可见范围' : '可见范围与联系'} className="form-grid">
-              <Options
-                label="可见范围"
-                value={form.visibility}
-                options={visibilityNames}
-                update={(value) => update('visibility', value)}
-              />
-              {!source && (
-                <div id="field-contacts" className="form-grid">
-                  <p className="muted">联系方式仅当前有权限的成员可见，请避免把账号或二维码放进公开内容。</p>
-                  <ContactFields
-                    openPickerOnQr
-                    contacts={form.contacts}
-                    onChange={(value) => update('contacts', value)}
-                    onPendingChange={(delta) => setUploads((count) => count + delta)}
-                  />
-                  {errors.contacts && <small className="field-error">{errors.contacts}</small>}
-                </div>
-              )}
-            </Section>
-            <Section>
-              <details>
-                <summary>招募标签（选填）</summary>
+                )}
+
+                {form.seeking ? (
+                  <div id="field-optionalExtra" className="form-grid">
+                    {Object.entries({ skills: '擅长技能', goal: '参赛目标' }).map(([key, label]) => (
+                      <Field key={key} label={label}>
+                        <input
+                          maxLength={200}
+                          value={form.extra[key] || ''}
+                          onChange={(e) => update('extra', { ...form.extra, [key]: e.target.value })}
+                        />
+                      </Field>
+                    ))}
+                    {errors.optionalExtra && <small className="field-error">{errors.optionalExtra}</small>}
+                  </div>
+                ) : (
+                  text('requirements', '参与要求（选填）', 500, true)
+                )}
                 <div className="form-grid" style={{ marginTop: 12 }} id="field-tags">
                   <div className="tag-examples" role="group" aria-label="推荐标签">
                     {example.tags.map((tag) => {
@@ -427,16 +470,146 @@ export function Editor(props: EditorProps) {
                     })}
                   </div>
                   <Field label="标签（用顿号或逗号分隔）" error={errors.tags}>
-                    <input placeholder="最多 5 个，每个不超过 15 字" maxLength={90} value={tags} onChange={(e) => setTags(e.target.value)} />
+                    <input
+                      placeholder="最多 5 个，每个不超过 15 字"
+                      maxLength={90}
+                      value={tags}
+                      onChange={(e) => setTags(e.target.value)}
+                    />
                   </Field>
                 </div>
-              </details>
-            </Section>
+              </div>
+            </details>
+            <details className="composer-group" id="composer-settings">
+              <summary>
+                {form.seeking ? '发布设置' : '招募设置'}
+                <small>{settingsSummary}</small>
+                <Icon name="down" />
+              </summary>
+              <div className="form-grid">
+                {form.seeking ? (
+                  <>
+                    {deadline} <small>默认展示 7 天，最长 90 天。找到队伍后，可单独关闭这条帖子。</small>
+                    <label className="inline">
+                      <input
+                        type="checkbox"
+                        checked={!!form.linked_card}
+                        onChange={(e) => update('linked_card', e.target.checked)}
+                      />
+                      关联我的组队名片
+                    </label>
+                    <small>仅在名片已开启且对方有查看权限时展示。未开启名片也能收到竞赛队伍邀请。</small>
+                  </>
+                ) : (
+                  <>
+                    <Counter
+                      label="已有队友"
+                      min={0}
+                      max={100 - form.capacity + form.external_count}
+                      value={form.external_count}
+                      onChange={(value) => update('external_count', value)}
+                    />
+                    {form.category === 'COMPETITION' && (
+                      <RolePlan form={form} source={source} update={(roles) => update('role_plan', roles)} />
+                    )}
+                    {deadline}
+                    <small>
+                      {form.time_type === 'WEEKLY'
+                        ? '招募截止仅决定还能否报名。留空默认至最后一场结束，最长 90 天。'
+                        : form.time_type === 'FIXED'
+                          ? '留空默认招募至活动结束，最长 90 天。'
+                          : '留空默认在发布后 7 天截止，最长 90 天。'}
+                    </small>
+                    <Options
+                      label="加入方式"
+                      value={form.join_mode}
+                      options={joinModes}
+                      disabled={Boolean(source)}
+                      update={(value) => update('join_mode', value)}
+                    />
+                    <Options
+                      label="费用"
+                      value={form.fee_type}
+                      options={feeNames}
+                      update={(value) => update('fee_type', value)}
+                    />
+                    {form.fee_type !== 'FREE' && text('fee_note', '费用项目及金额', 200, false, true)}
+                  </>
+                )}
+                <Options
+                  label="可见范围"
+                  value={form.visibility}
+                  options={visibilityNames}
+                  update={(value) => update('visibility', value)}
+                />
+                {!source && !form.seeking && (
+                  <div id="field-contacts" className="form-grid">
+                    <p className="muted">
+                      联系方式仅当前有权限的成员可见，请避免把账号或二维码放进公开内容。
+                    </p>
+                    <ContactFields
+                      openPickerOnQr
+                      contacts={form.contacts}
+                      onChange={(value) => update('contacts', value)}
+                      onPendingChange={(delta) => setUploads((count) => count + delta)}
+                    />
+                    {errors.contacts && <small className="field-error">{errors.contacts}</small>}
+                  </div>
+                )}
+                {!source && !form.seeking && (
+                  <TemplateTools key={templateRevision} payload={payload} origin={props.origin} />
+                )}
+              </div>
+            </details>
+            {sheet && (
+              <ScheduleSheet
+                kind={sheet}
+                initial={form}
+                source={source}
+                errors={errors}
+                close={() => setSheet(null)}
+                apply={applySchedule}
+              />
+            )}
           </div>
         )}
       </main>
-      <footer className="bottom-actions">
-        {!preview && !source && saved && !dirty && <small role="status">已保存</small>}
+      {draftsOpen && <DraftPicker current={saved?.id} close={() => setDraftsOpen(false)} />}
+      {savingTemplate && (
+        <SaveTemplate
+          payload={payload}
+          initial={props.initial}
+          close={() => setSavingTemplate(false)}
+          done={() => {
+            setSavingTemplate(false)
+            setTemplateRevision((n) => n + 1)
+          }}
+        />
+      )}
+      <footer className="bottom-actions publish-actions">
+        {!preview && !source && saved && !dirty && (
+          <small className="save-status" role="status">
+            已保存
+          </small>
+        )}
+        {!preview && !source && !form.seeking && (
+          <>
+            {templateRevision > 0 && (
+              <small className="save-status" role="status" key={templateRevision}>
+                模板已保存
+              </small>
+            )}
+            <button
+              type="button"
+              className="button"
+              aria-haspopup="dialog"
+              disabled={action.busy || uploads > 0}
+              onClick={() => setSavingTemplate(true)}
+            >
+              保存为模板
+            </button>
+          </>
+        )}
         {preview ? (
           <>
             <button type="button" className="button" disabled={action.busy} onClick={() => setPreview(false)}>
@@ -475,7 +648,7 @@ export function Editor(props: EditorProps) {
               type="button"
               className="button primary"
               disabled={action.busy || uploads > 0}
-              onClick={() => void action.run(() => openPreview(Date.now()))}
+              onClick={() => void action.run(() => openPreview(Date.now(), setSheet))}
             >
               {source ? '预览并更新' : '预览并发布'}
             </button>
@@ -536,31 +709,107 @@ function ExtraFields({
   error?: string
   onChange: (values: Record<string, string>) => void
 }) {
-  const filled = Object.values(values).filter((value) => value.trim()).length
-  const [open, setOpen] = useState(filled > 0)
   return (
-    <details
-      id="field-extra"
-      className="extra-fields"
-      open={open}
-      onToggle={(e) => setOpen(e.currentTarget.open)}
-    >
-      <summary>
-        {name}需求（选填）
-        <span>{filled ? '已填写 ' + filled + ' 项' : Object.values(fields).slice(0, 3).join('、')}</span>
-      </summary>
-      <div className="form-grid">
-        {Object.entries(fields).map(([key, label]) => (
-          <Field key={key} label={label}>
-            <input
-              maxLength={200}
-              value={values[key] || ''}
-              onChange={(e) => onChange({ ...values, [key]: e.target.value })}
-            />
-          </Field>
-        ))}
-        {error && <small className="field-error">{error}</small>}
+    <div id="field-extra" className="form-grid">
+      <strong>{name}需求（选填）</strong>
+      {Object.entries(fields).map(([key, label]) => (
+        <Field key={key} label={label}>
+          <input
+            maxLength={200}
+            value={values[key] || ''}
+            onChange={(e) => onChange({ ...values, [key]: e.target.value })}
+          />
+        </Field>
+      ))}
+      {error && <small className="field-error">{error}</small>}
+    </div>
+  )
+}
+
+function PickerRow({
+  label,
+  value,
+  icon,
+  error,
+  onClick,
+}: {
+  label: string
+  value: string
+  icon: string
+  error?: string
+  onClick: () => void
+}) {
+  return (
+    <div>
+      <button
+        type="button"
+        className="composer-row"
+        aria-label={label}
+        aria-haspopup="dialog"
+        aria-description={value || '请选择'}
+        onClick={onClick}
+      >
+        <Icon name={icon} size={19} />
+        {label}
+        <span data-empty={!value}>{value || '请选择'}</span>
+        <Icon name="chevron" size={16} />
+      </button>
+      {error && <small className="field-error">{error}</small>}
+    </div>
+  )
+}
+
+function Counter({
+  label,
+  value,
+  min,
+  max,
+  onChange,
+}: {
+  label: string
+  value: number
+  min: number
+  max: number
+  onChange: (value: number) => void
+}) {
+  const [editing, setEditing] = useState<string | null>(null)
+  return (
+    <div className="composer-row">
+      <Icon name="users" size={19} />
+      {label}
+      <div className="composer-counter">
+        <button
+          type="button"
+          aria-label={'减少' + label}
+          disabled={value <= min}
+          onClick={() => onChange(value - 1)}
+        >
+          −
+        </button>
+        <input
+          aria-label={label}
+          type="number"
+          inputMode="numeric"
+          min={min}
+          max={max}
+          value={editing ?? value}
+          onFocus={(e) => e.target.select()}
+          onBlur={() => setEditing(null)}
+          onChange={(e) => {
+            const next = e.target.value
+            setEditing(next === '' ? '' : null)
+            if (next !== '') onChange(Math.max(min, Math.min(max, Math.trunc(Number(next)))))
+          }}
+        />
+        <button
+          type="button"
+          aria-label={'增加' + label}
+          disabled={value >= max}
+          onClick={() => onChange(value + 1)}
+        >
+          ＋
+        </button>
       </div>
-    </details>
+    </div>
   )
 }

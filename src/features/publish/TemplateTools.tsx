@@ -1,3 +1,4 @@
+import { examples } from './examples'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { student } from '../../shared/api'
@@ -14,12 +15,11 @@ const prompts: Record<string, string> = {
   COMPETITION: '写明赛事名称、所缺角色、技能、目标和可投入时间。',
   SPORT: '写明运动项目、水平、装备、公共场地和费用。',
   GAME: '写明游戏、平台、段位、玩法和语音要求。',
-  INTEREST: '介绍活动方向、经验和所需装备。',
   STUDY: '写明学科、学习目标和见面频率。',
   OTHER: '介绍你想做的事、补充要求和具体安排。',
 }
 
-function SaveTemplate({
+export function SaveTemplate({
   payload,
   initial,
   close,
@@ -122,17 +122,8 @@ export function HistoryActions({ id }: { id: string }) {
   )
 }
 
-export function TemplateTools({
-  payload,
-  origin,
-  initial,
-}: {
-  payload: RecruitInput
-  origin?: string
-  initial?: RecruitTemplate
-}) {
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
+export function TemplateTools({ payload, origin }: { payload: RecruitInput; origin?: string }) {
+  const [showExample, setShowExample] = useState(false)
   const [open, setOpen] = useState(false)
   const list = useResource<RecruitTemplate[]>(open ? path : null)
   return (
@@ -141,18 +132,17 @@ export function TemplateTools({
         <button className="button" type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
           选择模板
         </button>
-        <button
-          type="button"
-          className="button"
-          aria-haspopup="dialog"
-          aria-expanded={saving}
-          onClick={() => setSaving(true)}
-        >
-          保存为模板
-        </button>
         <Link className="button" to="/me/templates">
           管理模板
         </Link>
+        <button
+          className="button"
+          type="button"
+          aria-expanded={showExample}
+          onClick={() => setShowExample(!showExample)}
+        >
+          发布示例
+        </button>
       </div>
       {open && (
         <div className="template-options">
@@ -171,28 +161,27 @@ export function TemplateTools({
           <Failure error={list.error} retry={list.reload} />
         </div>
       )}
+      {showExample && (
+        <div className="stack">
+          {(payload.category ? [examples[payload.category]] : Object.values(examples))
+            .filter(Boolean)
+            .map((item) => (
+              <div key={item.title}>
+                <strong>{item.title}</strong>
+                <p>{item.description}</p>
+              </div>
+            ))}
+        </div>
+      )}
       {origin && (
         <div className="banner stack">
           <strong>{origin}</strong>
           <small>
-            已重新使用当前校园身份，默认本校可见，平台外人数归零。请重新核对时间、截止、人数和范围，填写新的联系入口。原图、成员及候补均未带入。
+            已重新使用当前校园身份，默认本校可见，平台外人数归零。请重新核对时间、截止、人数和范围，默认仅站内联系。原图、成员及候补均未带入。
           </small>
         </div>
       )}
-      {saved && <small role="status">模板已保存</small>}
       {payload.category && <small>{prompts[payload.category]}</small>}
-      {saving && (
-        <SaveTemplate
-          payload={payload}
-          initial={initial}
-          close={() => setSaving(false)}
-          done={() => {
-            setSaved(true)
-            setSaving(false)
-            list.reload()
-          }}
-        />
-      )}
     </Section>
   )
 }

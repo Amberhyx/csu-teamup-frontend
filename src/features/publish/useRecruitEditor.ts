@@ -17,7 +17,7 @@ import {
   visibilityNames,
 } from '../../shared/model'
 import { safePath } from '../../shared/navigation'
-import { blank, length, list, locations, weeklySchedule } from './form'
+import { blank, seekingDefaults, length, list, locations, weeklySchedule } from './form'
 import { rolePreview, rolePlanNames } from '../recruitment/roles'
 
 export type EditorProps = {
@@ -45,6 +45,10 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: E
   const [form, setForm] = useState<RecruitInput>(() => {
     const original = draft?.payload || source || seed
     if (!original) return blank
+    const contacts =
+      !original.seeking && draft && draft.payload.contact_mode !== 'IN_APP'
+        ? draft.payload.contacts || []
+        : []
     return {
       ...blank,
       ...Object.fromEntries(
@@ -59,18 +63,14 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: E
       visibility: original.visibility || blank.visibility,
       fee_type: original.fee_type || blank.fee_type,
       capacity: original.capacity || blank.capacity,
-      ...(draft?.payload.contact_mode === 'IN_APP' && { contact_mode: 'IN_APP' as const }),
-      contacts:
-        draft?.payload.contact_mode === 'IN_APP'
-          ? []
-          : draft?.payload.contacts?.length
-            ? draft.payload.contacts
-            : blank.contacts,
+      contact_mode: source ? source.contact_mode : contacts.length ? 'EXTERNAL' : 'IN_APP',
+      contacts,
       tags: original.tags || [],
       extra: original.extra || {},
       asset_ids: original.asset_ids || [],
     }
   })
+  const modes = useRef<Partial<Record<'team' | 'seek', RecruitInput>>>({})
   const categoryExtras = useRef(new Map<string, RecruitInput['extra']>())
   const competitionRoles = useRef(form.role_plan)
   const [tags, setTagText] = useState(form.tags.join('、'))
@@ -86,7 +86,15 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: E
   const payload: RecruitInput = { ...form, tags: list(tags) }
   const dirty = JSON.stringify(payload) !== baseline
   const blocker = useBlocker(() => (dirty || uploads > 0) && !allowNavigation.current)
-  const title = source ? '编辑招募' : seed ? '发布新招募' : '发布招募'
+  const title = form.seeking
+    ? source
+      ? '编辑求组队'
+      : '发布求组队'
+    : source
+      ? '编辑招募'
+      : seed
+        ? '发布新招募'
+        : '发布招募'
   const back = source
     ? '/recruitments/' + source.id
     : saved
@@ -103,6 +111,25 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: E
   }, [dirty, uploads])
 
   function update<K extends keyof RecruitInput>(key: K, value: RecruitInput[K]) {
+    if (key === 'seeking' || (key === 'category' && form.seeking && value !== 'COMPETITION')) {
+      const seek = key === 'seeking' && value === true
+      if (seek === !!form.seeking || source) return
+      modes.current[form.seeking ? 'seek' : 'team'] = payload
+      const next = modes.current[seek ? 'seek' : 'team'] || {
+        ...blank,
+        category: 'COMPETITION',
+        ...(seek && seekingDefaults),
+      }
+      if (key === 'category' && typeof value === 'string') {
+        categoryExtras.current.set('COMPETITION', next.extra)
+        competitionRoles.current = next.role_plan
+        setForm({ ...next, category: value, extra: categoryExtras.current.get(value) || {}, role_plan: [] })
+      } else setForm(next)
+      setTagText(next.tags.join('、'))
+      setErrors({})
+      setInfo('')
+      return
+    }
     if (key === 'category' && typeof value === 'string') {
       if (value === form.category) return
       categoryExtras.current.set(form.category, form.extra)
@@ -114,6 +141,12 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: E
         extra,
         role_plan: value === 'COMPETITION' ? competitionRoles.current : [],
       }))
+    } else if (key === 'external_count' && typeof value === 'number') {
+      setForm((previous) => ({
+        ...previous,
+        external_count: value,
+        capacity: previous.capacity + value - previous.external_count,
+      }))
     } else if (key === 'contacts' && Array.isArray(value)) {
       setForm((previous) => ({
         ...previous,
@@ -123,7 +156,11 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: E
     } else {
       setForm((previous) => ({ ...previous, [key]: value }))
     }
-    setErrors((previous) => ({ ...previous, [key]: '', ...(key === 'category' ? { extra: '' } : {}) }))
+    setErrors((previous) => ({
+      ...previous,
+      [key]: '',
+      ...(['category', 'extra'].includes(key) ? { extra: '', optionalExtra: '' } : {}),
+    }))
     setInfo('')
   }
 
@@ -150,13 +187,15 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: E
     allowNavigation.current = false
   }
 
-  async function openPreview(now: number) {
+  async function openPreview(now: number, showSheet: (sheet: 'time' | 'place') => void) {
     const problems: Record<string, string> = {}
     if (
       !form.category ||
       (!source && !categories.data?.some((item) => item.code === form.category && item.enabled))
     )
       problems.category = '请选择招募分类'
+    if (form.seeking && (!form.extra.name?.trim() || !form.extra.role?.trim()))
+      problems.extra = '请填写赛事名称和意向角色'
     if (length(form.title) < 4 || length(form.title) > 40) problems.title = '标题须为 4–40 字'
     if (length(form.description) < 10 || length(form.description) > 2000)
       problems.description = '活动说明须为 10–2000 字'
@@ -171,16 +210,22 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: E
       'time_note',
       'fee_note',
     ] as const) {
+      if (
+        (field === 'fee_note' && form.fee_type === 'FREE') ||
+        (field === 'time_note' && ['WEEKLY', 'FIXED'].includes(form.time_type))
+      )
+        continue
       const text = form[field].toLowerCase()
       if (/(?:^|\D)1[3-9]\d{9}(?:$|\D)/u.test(text) || privateValues.some((value) => text.includes(value)))
         problems[field] ||= '请把联系信息填写在受控联系入口'
     }
-    for (const value of Object.values(form.extra)) {
+    for (const [key, value] of Object.entries(form.extra)) {
       if (
         /(?:^|\D)1[3-9]\d{9}(?:$|\D)/u.test(value) ||
         privateValues.some((contact) => value.toLowerCase().includes(contact))
       ) {
-        problems.extra = '请把联系信息填写在受控联系入口'
+        const field = form.seeking && ['skills', 'goal'].includes(key) ? 'optionalExtra' : 'extra'
+        problems[field] ||= '请勿在公开内容中填写联系方式'
         break
       }
     }
@@ -239,10 +284,17 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: E
       problems.tags = '最多 5 个标签，每个不超过 15 字'
     setErrors(problems)
     if (Object.keys(problems).length) {
-      const field = document.getElementById('field-' + Object.keys(problems)[0])
+      const first = Object.keys(problems)[0]
+      if (!form.seeking && ['start_at', 'end_at', 'time_note', 'location'].includes(first)) {
+        showSheet(first === 'location' ? 'place' : 'time')
+        return
+      }
+      const field = document.getElementById('field-' + first)
       field?.closest('details')?.setAttribute('open', '')
-      field?.scrollIntoView({ block: 'center' })
-      field?.querySelector<HTMLElement>('input, textarea, select, button')?.focus({ preventScroll: true })
+      requestAnimationFrame(() => {
+        field?.scrollIntoView({ block: 'center' })
+        field?.querySelector<HTMLElement>('input, textarea, select, button')?.focus({ preventScroll: true })
+      })
       return
     }
     if (!me?.verification.verified) {
@@ -340,6 +392,14 @@ export function useRecruitEditor({ draft, source, me, reloadMe, seed, entry }: E
     })
   }
   return {
+    applySchedule: (values: Partial<RecruitInput>) => {
+      setForm((previous) => ({ ...previous, ...values }))
+      setErrors((previous) => ({
+        ...previous,
+        ...('location' in values ? { location: '' } : { start_at: '', end_at: '', time_note: '' }),
+      }))
+      setInfo('')
+    },
     navigate,
     categories,
     form,

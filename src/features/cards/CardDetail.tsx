@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { student } from '../../shared/api'
 import { useAction, useCommand, useResource } from '../../shared/hooks'
-import { dateLabel, type TeamSummary, type AdmissionReview } from '../../shared/model'
+import { dateLabel, type Recruitment, type TeamSummary, type AdmissionReview } from '../../shared/model'
 import { InvitationTerms } from '../recruitment/AdmissionTerms'
 import { RoleChoice, RoleSummary } from '../recruitment/RoleChoices'
 import { Failure, Skeleton } from '../../shared/ui/Feedback'
@@ -22,8 +22,26 @@ export default function CardDetail() {
   const { id } = useParams()
   const here = useLocation()
   const navigate = useNavigate()
-  const card = useResource<PublicCard>('/team-cards/' + id, student, 20000)
-  const options = useResource<Choice[]>(card.data ? '/team-cards/' + id + '/options' : null, student, 20000)
+  const source = new URLSearchParams(here.search).get('source_id')
+  const post = useResource<Recruitment>(
+    source ? '/recruitments/' + encodeURIComponent(source) : null,
+    student,
+    20000,
+  )
+  const seeker = post.data?.seeking && post.data.owner.id === id ? post.data : undefined
+  const card = useResource<PublicCard>(
+    !source || seeker?.linked_card ? '/team-cards/' + id : null,
+    student,
+    20000,
+  )
+  const person = source ? seeker?.owner : card.data
+  const options = useResource<Choice[]>(
+    person
+      ? '/team-cards/' + id + '/options' + (source ? '?source_id=' + encodeURIComponent(source) : '')
+      : null,
+    student,
+    20000,
+  )
   const [role, setRole] = useState('')
   const [note, setNote] = useState('')
   const [team, setTeam] = useState('')
@@ -36,8 +54,8 @@ export default function CardDetail() {
   return (
     <>
       <Header
-        title="组队名片"
-        back={here.state?.from || '/?view=cards'}
+        title={source ? '邀请加入' : '组队名片'}
+        back={here.state?.from || '/?category=COMPETITION&seeking=true'}
         right={
           <Link to="/me/invitations?sent=1" className="link-button">
             发出的邀请
@@ -45,13 +63,26 @@ export default function CardDetail() {
         }
       />
       <main className="page stack">
-        <Failure error={card.error} retry={card.reload} />
-        {card.loading && <Skeleton />}
-        {card.data && (
+        {source ? (
+          <Failure error={post.error} retry={post.reload} />
+        ) : (
+          <Failure error={card.error} retry={card.reload} />
+        )}
+        {(source ? post.loading : card.loading) && <Skeleton />}
+        {person && (
           <>
-            <Section>
-              <CardPreview card={card.data} />
-            </Section>
+            {seeker && (
+              <Section title={seeker.title}>
+                <p>
+                  {person.nickname} · {seeker.extra.role}
+                </p>
+              </Section>
+            )}
+            {card.data && (
+              <Section>
+                <CardPreview card={card.data} />
+              </Section>
+            )}
             <Section title="邀请加入队伍" className="stack">
               <Failure error={options.error} retry={options.reload} />
               {options.loading && <Skeleton />}
@@ -80,7 +111,7 @@ export default function CardDetail() {
               {available?.length === 0 && (
                 <>
                   <p className="muted">暂无可邀请的队伍。请确认招募范围、剩余名额和已发邀请。</p>
-                  <Link className="button" to="/publish">
+                  <Link className="button" to={source ? '/publish?category=COMPETITION' : '/publish'}>
                     发起招募
                   </Link>
                 </>
@@ -155,7 +186,7 @@ export default function CardDetail() {
                     onClick={() =>
                       void action.run(async () => {
                         await student.getJson('/me/blocked-users/' + id, { method: 'PUT' })
-                        navigate('/?view=cards', { replace: true })
+                        navigate('/?category=COMPETITION&seeking=true', { replace: true })
                       })
                     }
                   >
@@ -169,7 +200,7 @@ export default function CardDetail() {
                 <div className="stack">
                   <h3>{selected.team.title}</h3>
                   <p>
-                    邀请 {card.data.nickname} 担任 {position?.name || role}
+                    邀请 {person.nickname} 担任 {position?.name || role}
                   </p>
                   <RoleSummary team={selected.team} skills />
                   {note && <p>{note}</p>}
@@ -191,6 +222,7 @@ export default function CardDetail() {
                           '/recruitments/' + selected.team.id + '/invitations',
                           {
                             user_id: id,
+                            source_id: source || undefined,
                             role: position?.name || role,
                             role_id: position?.id,
                             message: note,

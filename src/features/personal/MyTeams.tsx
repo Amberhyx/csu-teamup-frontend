@@ -81,7 +81,7 @@ export function MyTeams({ relation }: { relation: 'owned' | 'joined' }) {
                 )}
               </Section>
             )}
-            {owned && item.recruitment && item.status !== 'HIDDEN' && <HistoryActions id={item.id} />}
+            {owned && item.recruitment && !item.recruitment.seeking && item.status !== 'HIDDEN' && <HistoryActions id={item.id} />}
             {status === 'history' && item.membership && (
               <Section title="我的成员记录">
                 <p>
@@ -102,7 +102,7 @@ export function MyTeams({ relation }: { relation: 'owned' | 'joined' }) {
                 {item.membership.exit_reason && <p>{item.membership.exit_reason}</p>}
               </Section>
             )}
-            {owned && item.recruitment && ['ENDED', 'CANCELLED'].includes(item.status) && (
+            {owned && item.recruitment && !item.recruitment.seeking && ['ENDED', 'CANCELLED'].includes(item.status) && (
               <Link className="button" to={'/recruitments/' + item.id + '/members'}>
                 查看历史成员名单
               </Link>

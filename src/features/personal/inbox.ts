@@ -22,6 +22,7 @@ const noticeNames: Record<string, string> = {
   WAITLIST_RECONFIRM: '招募条件已变化，请重新确认候补意向',
   WAITLIST_JOINED: '候补已确认，你已加入队伍',
   WAITLIST_ACCEPTED: '候补同学已加入队伍',
+  INVITATION_SENT: '已发出组队邀请',
   INVITATION_PENDING: '收到组队邀请',
   INVITATION_CHANGED: '邀请条件已更新，请核对最新安排',
   INVITATION_JOINED: '已接受邀请并入队',
@@ -73,6 +74,10 @@ const noticeNames: Record<string, string> = {
   APPEAL_RESOLVED: '申诉已有处理结果',
   SCHOOL_SUGGESTION_RESOLVED: '学校补录已有处理结果',
 }
+export function sentInvitation(kind: string) {
+  return ['INVITATION_SENT', 'INVITATION_ACCEPTED', 'INVITATION_DECLINED', 'INVITATION_FULL'].includes(kind)
+}
+
 export function noticeTarget(item: Notification, resumes?: Resume[]): { path: string; caption: string } {
   if (
     [
@@ -91,9 +96,7 @@ export function noticeTarget(item: Notification, resumes?: Resume[]): { path: st
     return {
       path: query('/me/invitations', {
         focus: item.reference_id,
-        sent: ['INVITATION_ACCEPTED', 'INVITATION_DECLINED', 'INVITATION_FULL'].includes(item.type)
-          ? 1
-          : undefined,
+        sent: sentInvitation(item.type) ? 1 : undefined,
       }),
       caption: '查看邀请',
     }

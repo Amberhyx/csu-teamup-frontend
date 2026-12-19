@@ -29,8 +29,8 @@ export default function MyCard({ me }: { me?: Me }) {
         title="组队名片"
         back="/me"
         right={
-          <Link to="/?view=cards" className="link-button">
-            找搭子
+          <Link to="/?category=COMPETITION&seeking=true" className="link-button">
+            竞赛求组队
           </Link>
         }
       />
@@ -81,7 +81,7 @@ function Editor({ initial, me, reload }: { initial: SavedCard; me: Me; reload: (
         result.enabled
           ? '已发布，' + scope + '可见，至 ' + dateLabel(result.expires_at)
           : operation === 'CLOSE'
-            ? '名片已关闭，旧邀请已失效'
+            ? '名片已关闭，通过名片发出的未决邀请已失效'
             : '草稿已保存，仅自己可见',
       )
       reload()
@@ -120,7 +120,7 @@ function Editor({ initial, me, reload }: { initial: SavedCard; me: Me; reload: (
         {saved.enabled ? (
           <small>有效期至 {dateLabel(saved.expires_at, true)}，到期自动隐藏。</small>
         ) : (
-          <p className="muted">保存草稿后仅自己可见。主动开启后，符合范围的同学才可找到你并发出组队邀请。</p>
+          <p className="muted">保存草稿后仅自己可见。开启后，可以在个人求组队帖中关联名片，向可见范围内的同学展示。</p>
         )}
       </Section>
       <Section className="stack" title="我想参加">
@@ -235,7 +235,7 @@ function Editor({ initial, me, reload }: { initial: SavedCard; me: Me; reload: (
         >
           <div className="stack">
             {preview === 'CLOSE' ? (
-              <p>关闭后别人无法查看，未决定的邀请将失效，已加入的队伍不变。未保存的修改会丢失。</p>
+              <p>关闭后别人无法查看名片，通过名片发出的未决邀请将失效。求组队帖和已加入的队伍不受影响。未保存的修改会丢失。</p>
             ) : (
               <>
                 <CardPreview
@@ -251,7 +251,7 @@ function Editor({ initial, me, reload }: { initial: SavedCard; me: Me; reload: (
                 />
                 <p className="banner">
                   {scope}可见 · 至 {dateLabel(preview === 'UPDATE' ? saved.expires_at : expires, true)}
-                  。收窄范围后，超出范围的未决邀请将失效。
+                  。收窄范围后，超出范围的名片邀请将失效。
                 </p>
               </>
             )}

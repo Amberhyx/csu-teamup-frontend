@@ -1,6 +1,8 @@
 import type { RecruitInput } from '../../shared/model'
 
 export const blank: RecruitInput = {
+  seeking: false,
+  linked_card: false,
   role_plan: [],
   category: '',
   title: '',
@@ -24,7 +26,17 @@ export const blank: RecruitInput = {
   asset_ids: [],
   tags: [],
   extra: {},
-  contacts: [{ type: 'WECHAT', value: '' }],
+  contact_mode: 'IN_APP',
+  contacts: [],
+}
+export const seekingDefaults: Partial<RecruitInput> = {
+  seeking: true,
+  category: 'COMPETITION',
+  time_type: 'FLEXIBLE',
+  location_type: 'ONLINE',
+  location: '协商确定',
+  contact_mode: 'IN_APP',
+  contacts: [],
 }
 export const timeTypes = {
   FIXED: '指定时间',

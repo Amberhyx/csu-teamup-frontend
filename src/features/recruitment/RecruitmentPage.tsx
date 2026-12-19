@@ -18,6 +18,7 @@ import { ReasonModal } from '../../shared/ui/ReasonModal'
 import { startConversation } from '../chat/conversations'
 import { ContactsPanel, type ContactPhase } from './ContactsPanel'
 import { Manage } from './Manage'
+import { CardPreview, type PublicCard } from '../cards/CardPreview'
 import { TeamFacts } from './TeamFacts'
 import { JoinRoles, RoleSummary } from './RoleChoices'
 import { isFull } from './roles'
@@ -46,7 +47,7 @@ export default function RecruitmentPage({
   }, [visibleId])
   return (
     <>
-      <Header title="招募详情" back={discovery} />
+      <Header title={resource.data?.seeking ? '求组队详情' : '招募详情'} back={discovery} />
       <main className="page stack recruitment-page">
         {resource.loading && <Skeleton />}
         {unavailable && id ? (
@@ -98,6 +99,10 @@ function TeamView({
   const navigate = useNavigate()
   const teamPath = '/recruitments/' + team.id
   const cap = team.capabilities
+  const linked = useResource<PublicCard>(
+    team.linked_card && team.status === 'OPEN' && cap.reason === 'seeking' ? '/team-cards/' + team.owner.id : null,
+    student, 20000,
+  )
   const [dialog, setDialog] = useState<'join' | 'apply' | 'leave' | 'share' | 'manage'>()
   const [contactPhase, setContactPhase] = useState<ContactPhase>(startContacts ? 'open' : 'closed')
   const [result, setResult] = useState(success || '')
@@ -155,7 +160,7 @@ function TeamView({
         <Section title={team.title} className="team-summary">
           <span className={'badge ' + (team.status === 'OPEN' ? 'green' : '')}>
             {team.status === 'OPEN'
-              ? '招募中 · 缺 ' + team.remaining_count + ' 人'
+              ? team.seeking ? '个人求组队' : '招募中 · 缺 ' + team.remaining_count + ' 人'
               : full && cap.wait_id
                 ? '已招满 · 已登记候补'
                 : full && cap.can_wait
@@ -186,7 +191,7 @@ function TeamView({
                   ))}
                 </details>
               )}
-              {member && (
+              {member && !team.seeking && (
                 <Link
                   className="button"
                   to={
@@ -228,6 +233,9 @@ function TeamView({
           )}
         </Section>
         <div className="stack recruitment-sidebar">
+          {linked.data && team.linked_card && team.status === 'OPEN' && (
+            <Section title="组队名片"><CardPreview card={linked.data} /></Section>
+          )}
           <Section title="发起人">
             <div className="spread">
               <div className="inline wrap">
@@ -248,7 +256,7 @@ function TeamView({
             {active && <ProfileDetails person={team.owner} compact />}
           </Section>
           {active && (
-            <Section title="队伍操作" className="team-controls">
+            <Section title={team.seeking ? '求组队操作' : '队伍操作'} className="team-controls">
               <div className="join-actions">
                 <Failure error={chat.error} retry={openChat} />
                 {session && me?.account.id && team.owner.id !== me.account.id && (
@@ -264,14 +272,18 @@ function TeamView({
                     {chat.busy ? '连接中…' : chatLabel}
                   </button>
                 )}
+                {team.seeking && team.status === 'OPEN' && cap.reason === 'seeking' && (
+                  <Link className="button primary" state={{ from: teamPath }}
+                    to={query('/team-cards/' + team.owner.id, { source_id: team.id })}>邀请加入</Link>
+                )}
                 {cap.can_manage && (
                   <button className="button primary" onClick={() => setDialog('manage')}>
-                    管理招募
+                    {team.seeking ? '管理求组队' : '管理招募'}
                   </button>
                 )}
                 {(team.status === 'OPEN' || team.status === 'FULL') && !session && (
                   <Link className="button primary" to={loginPath(here.pathname + here.search)}>
-                    {team.status === 'FULL' ? '登录后候补' : '登录后加入'}
+                    {team.seeking ? '登录后邀请' : team.status === 'FULL' ? '登录后候补' : '登录后加入'}
                   </Link>
                 )}
                 {active && session && me && cap.reason === 'campus_verification_required' && (
@@ -293,7 +305,7 @@ function TeamView({
                     {cap.can_join ? '直接加入' : '申请加入'}
                   </button>
                 ))}
-                {cap.can_manage && active && team.recruit_status !== 'CLOSED' && (
+                {!team.seeking && cap.can_manage && active && team.recruit_status !== 'CLOSED' && (
                   <Link className="button" to={teamPath + '/waitlist'}>
                     管理候补
                   </Link>
@@ -343,7 +355,7 @@ function TeamView({
                     setPhase={setContactPhase}
                   />
                 )}
-                {member && (
+                {member && !team.seeking && (
                   <Link className="button" to={teamPath + '/members'}>
                     成员名单
                   </Link>

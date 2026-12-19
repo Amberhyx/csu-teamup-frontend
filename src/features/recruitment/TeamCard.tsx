@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import {
   categoryIcons,
+  dateLabel,
   extraFacts,
   statusNames,
   slotLabel,
@@ -23,18 +24,23 @@ export function TeamCard({ team }: { team: Recruitment }) {
     : (priority.length ? priority : extra.slice(0, 1)).map(({ value }) => value).join(' · ')
   const open = team.status === 'OPEN'
   return (
-    <article className="panel team-card">
+    <article className="panel team-card" data-category={team.seeking ? 'SEEKING' : team.category}>
       <div className="spread team-top">
         <div className="inline">
           <span className="team-category">
             <Icon name={categoryIcons[team.category]} size={16} />
             {name}
+            {team.category === 'COMPETITION' && (team.seeking ? ' · 求组队' : ' · 队伍招人')}
           </span>
           {team.visibility && <span>{visibilityNames[team.visibility]}</span>}
         </div>
         <div className="inline">
           <strong className={open ? 'vacancies' : ''}>
-            {open ? '缺 ' + team.remaining_count + ' 人' : statusNames[team.status] || team.status}
+            {open && team.seeking
+              ? '寻找队伍'
+              : open
+                ? '缺 ' + team.remaining_count + ' 人'
+                : statusNames[team.status] || team.status}
           </strong>
           {(team.activity_status === 'ACTIVE' || team.favorited) && (
             <FavoriteButton key={team.id} team={team} compact />
@@ -62,9 +68,11 @@ export function TeamCard({ team }: { team: Recruitment }) {
               {[
                 team.school_name,
                 team.campus_name,
-                team.matched_session?.location ||
-                  team.sessions?.[0]?.location ||
-                  (team.location_type === 'ONLINE' ? '线上' : team.location || '线下'),
+                team.seeking
+                  ? team.extra?.name
+                  : team.matched_session?.location ||
+                    team.sessions?.[0]?.location ||
+                    (team.location_type === 'ONLINE' ? '线上' : team.location || '线下'),
               ]
                 .filter(Boolean)
                 .join(' · ')}
@@ -84,11 +92,15 @@ export function TeamCard({ team }: { team: Recruitment }) {
             </span>
           )}
         </div>
-        <span>
-          {team.confirmed_count}/{team.capacity} 人
-          {team.reserved_count > 0 && ' · ' + team.reserved_count + ' 席待确认'}
-          {team.join_mode && (team.join_mode === 'DIRECT' ? ' · 直接加入' : ' · 申请审核')}
-        </span>
+        {team.seeking ? (
+          <span>{dateLabel(team.deadline)} 截止</span>
+        ) : (
+          <span>
+            {team.confirmed_count}/{team.capacity} 人
+            {team.reserved_count > 0 && ' · ' + team.reserved_count + ' 席待确认'}
+            {team.join_mode && (team.join_mode === 'DIRECT' ? ' · 直接加入' : ' · 申请审核')}
+          </span>
+        )}
       </div>
     </article>
   )

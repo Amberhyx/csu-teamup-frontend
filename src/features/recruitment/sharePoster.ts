@@ -4,26 +4,27 @@ export type ShareData = {
   title: string
   path: string
   public?: Pick<RecruitInput, 'time_type' | 'start_at' | 'end_at' | 'time_note' | 'category'> & {
+    seeking?: boolean
     sessions?: { start_at: string; end_at: string }[]
     place: string
     deadline: string
     role?: string
     status: string
-    remaining_count: number
+    remaining_count?: number
   }
 }
 export function shareContent(data: ShareData) {
   const url = new URL(data.path, location.origin).href
   const p = data.public
   const status = p
-    ? (statusNames[p.status] || p.status) + (p.status === 'OPEN' ? ' · 缺 ' + p.remaining_count + ' 人' : '')
+    ? p.seeking && p.status === 'OPEN' ? '个人求组队' : (statusNames[p.status] || p.status) + (p.status === 'OPEN' ? ' · 缺 ' + p.remaining_count + ' 人' : '')
     : ''
   const facts = p
     ? [
         (categoryNames[p.category] || '组队') + ' · ' + p.place,
         timeLabel(p),
         p.role ? '意向角色 · ' + p.role : '',
-        '招募截止 ' + dateLabel(p.deadline, true),
+        (p.seeking ? '求组队截止 ' : '招募截止 ') + dateLabel(p.deadline, true),
       ].filter(Boolean)
     : []
   const lines = [data.title, status, ...facts, url].filter(Boolean)

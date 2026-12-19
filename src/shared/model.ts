@@ -1,10 +1,9 @@
 export type Entry = { id: string; name: string; city_id?: string; school_id?: string; enabled?: boolean }
 export type Category = { code: string; name: string; enabled: boolean }
-export const categoryOrder = ['COMPETITION', 'SPORT', 'INTEREST', 'GAME', 'STUDY', 'OTHER']
+export const categoryOrder = ['COMPETITION', 'SPORT', 'GAME', 'STUDY', 'OTHER']
 export const categoryNames: Record<string, string> = {
   COMPETITION: '竞赛',
   SPORT: '运动',
-  INTEREST: '兴趣',
   GAME: '游戏',
   STUDY: '学习',
   OTHER: '其他',
@@ -12,7 +11,6 @@ export const categoryNames: Record<string, string> = {
 export const categoryIcons: Record<string, string> = {
   COMPETITION: 'trophy',
   SPORT: 'ball',
-  INTEREST: 'star',
   GAME: 'game',
   STUDY: 'book',
   OTHER: 'grid',
@@ -21,14 +19,14 @@ export const categoryIcons: Record<string, string> = {
 export const extraLabels: Record<string, Record<string, string>> = {
   COMPETITION: { name: '赛事名称', role: '角色', skills: '技能', goal: '参赛目标', commitment: '投入时间' },
   SPORT: { sport: '运动项目', level: '水平', equipment: '装备' },
-  INTEREST: { interest: '兴趣方向', experience: '经验', equipment: '装备' },
   GAME: { game: '游戏', platform: '平台', level: '段位', style: '玩法', voice: '语音要求' },
   STUDY: { subject: '学科', goal: '学习目标', frequency: '频率' },
   OTHER: { requirements: '补充要求' },
 }
 
 export function extraFacts(team: Pick<RecruitInput, 'category' | 'extra'>) {
-  return Object.entries(extraLabels[team.category] || {}).flatMap(([key, label]) => {
+  const legacy = team.category === 'OTHER' ? { interest: '原活动方向', experience: '经验', equipment: '装备' } : {}
+  return Object.entries({ ...extraLabels[team.category], ...legacy }).flatMap(([key, label]) => {
     const value = team.extra?.[key]?.trim()
     return value ? [{ key, label, value }] : []
   })
@@ -140,6 +138,8 @@ export type RoleOffer = {
   terms?: AdmissionReview
 }
 export type RecruitInput = {
+  seeking?: boolean
+  linked_card?: boolean
   role_plan?: CompetitionRole[]
   contact_mode?: 'EXTERNAL' | 'IN_APP'
   category: string

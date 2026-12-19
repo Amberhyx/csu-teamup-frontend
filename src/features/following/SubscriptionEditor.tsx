@@ -23,6 +23,7 @@ export function FilterSummary({
     f.school_id ? '本校' : '',
     f.campus_id ? campuses?.find((c) => c.id === f.campus_id)?.name || '指定校区' : '',
     f.city_id ? cities?.find((c) => c.id === f.city_id)?.name || '指定城市' : '',
+    f.category === 'COMPETITION' ? (f.seeking ? '求组队' : '找队伍') : '',
     categories.find((c) => c.code === f.category)?.name || categoryNames[f.category] || f.category,
     f.q.trim(),
     times[f.time] || f.time,
@@ -143,7 +144,10 @@ export function SubscriptionEditor({
         </Field>
         <div className="columns">
           <Field label="分类">
-            <select value={f.category} onChange={(e) => set({ ...f, category: e.target.value })}>
+            <select
+              value={f.category}
+              onChange={(e) => set({ ...f, category: e.target.value, seeking: false })}
+            >
               <option value="">不限分类</option>
               {categories
                 .filter((c) => c.enabled)
@@ -154,6 +158,28 @@ export function SubscriptionEditor({
                 ))}
             </select>
           </Field>
+          {f.category === 'COMPETITION' && (
+            <Field label="竞赛组队方式">
+              <select
+                value={f.seeking ? 'seek' : 'team'}
+                onChange={(e) =>
+                  set({
+                    ...f,
+                    seeking: e.target.value === 'seek',
+                    time: '',
+                    evening: false,
+                    fee_type: '',
+                    join_mode: '',
+                    location_type: '',
+                    include_full: false,
+                  })
+                }
+              >
+                <option value="team">找队伍</option>
+                <option value="seek">求组队</option>
+              </select>
+            </Field>
+          )}
           <Field label="关键词">
             <input maxLength={50} value={f.q} onChange={(e) => set({ ...f, q: e.target.value })} />
           </Field>
@@ -212,82 +238,89 @@ export function SubscriptionEditor({
             </Field>
           )}
         </div>
-        <div className="columns">
-          <Field label="活动时间">
-            <select
-              value={isDate(f.time) ? 'date' : f.time}
-              onChange={(e) => {
-                const time = e.target.value === 'date' ? shanghaiDay() : e.target.value
-                set({ ...f, time, evening: time !== 'undated' && f.evening })
-              }}
-            >
-              <option value="">不限</option>
-              {Object.entries(times)
-                .filter(([key]) => !legacy || ['today', 'week', 'recurring'].includes(key))
-                .map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              {!legacy && <option value="date">指定日期</option>}
-            </select>
-          </Field>
-          {isDate(f.time) && (
-            <Field label="指定日期">
+        {!f.seeking && (
+          <>
+            <div className="columns">
+              <Field label="活动时间">
+                <select
+                  value={isDate(f.time) ? 'date' : f.time}
+                  onChange={(e) => {
+                    const time = e.target.value === 'date' ? shanghaiDay() : e.target.value
+                    set({ ...f, time, evening: time !== 'undated' && f.evening })
+                  }}
+                >
+                  <option value="">不限</option>
+                  {Object.entries(times)
+                    .filter(([key]) => !legacy || ['today', 'week', 'recurring'].includes(key))
+                    .map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  {!legacy && <option value="date">指定日期</option>}
+                </select>
+              </Field>
+              {isDate(f.time) && (
+                <Field label="指定日期">
+                  <input
+                    type="date"
+                    min={shanghaiDay()}
+                    required
+                    value={f.time}
+                    onChange={(e) => set({ ...f, time: e.target.value })}
+                  />
+                </Field>
+              )}
+              {!legacy && (
+                <Field label="活动费用">
+                  <select value={f.fee_type || ''} onChange={(e) => set({ ...f, fee_type: e.target.value })}>
+                    <option value="">不限</option>
+                    {Object.entries(feeNames).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+              <Field label="活动地点">
+                <select
+                  value={f.location_type}
+                  onChange={(e) => set({ ...f, location_type: e.target.value })}
+                >
+                  <option value="">不限</option>
+                  <option value="ONLINE">线上</option>
+                  <option value="OFFLINE">线下</option>
+                </select>
+              </Field>
+              <Field label="加入方式">
+                <select value={f.join_mode} onChange={(e) => set({ ...f, join_mode: e.target.value })}>
+                  <option value="">不限</option>
+                  <option value="APPLICATION">申请审核</option>
+                  <option value="DIRECT">直接加入</option>
+                </select>
+              </Field>
+            </div>
+            <label className="inline">
               <input
-                type="date"
-                min={shanghaiDay()}
-                required
-                value={f.time}
-                onChange={(e) => set({ ...f, time: e.target.value })}
+                type="checkbox"
+                checked={f.include_full}
+                onChange={(e) => set({ ...f, include_full: e.target.checked })}
               />
-            </Field>
-          )}
-          {!legacy && (
-            <Field label="活动费用">
-              <select value={f.fee_type || ''} onChange={(e) => set({ ...f, fee_type: e.target.value })}>
-                <option value="">不限</option>
-                {Object.entries(feeNames).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
-          <Field label="活动地点">
-            <select value={f.location_type} onChange={(e) => set({ ...f, location_type: e.target.value })}>
-              <option value="">不限</option>
-              <option value="ONLINE">线上</option>
-              <option value="OFFLINE">线下</option>
-            </select>
-          </Field>
-          <Field label="加入方式">
-            <select value={f.join_mode} onChange={(e) => set({ ...f, join_mode: e.target.value })}>
-              <option value="">不限</option>
-              <option value="APPLICATION">申请审核</option>
-              <option value="DIRECT">直接加入</option>
-            </select>
-          </Field>
-        </div>
-        <label className="inline">
-          <input
-            type="checkbox"
-            checked={f.include_full}
-            onChange={(e) => set({ ...f, include_full: e.target.checked })}
-          />
-          含已招满
-        </label>
-        {!legacy && (
-          <label className="check-label">
-            <input
-              type="checkbox"
-              checked={!!f.evening}
-              onChange={(e) => set({ ...f, evening: e.target.checked })}
-              disabled={f.time === 'undated'}
-            />
-            晚上 18:00 起
-          </label>
+              含已招满
+            </label>
+            {!legacy && (
+              <label className="check-label">
+                <input
+                  type="checkbox"
+                  checked={!!f.evening}
+                  onChange={(e) => set({ ...f, evening: e.target.checked })}
+                  disabled={f.time === 'undated'}
+                />
+                晚上 18:00 起
+              </label>
+            )}
+          </>
         )}
         {isDate(f.time) && f.time < shanghaiDay() && <small>日期已过，请更新。</small>}
         <small>仅匹配保存后新发布的招募。多个订阅同时命中只提醒一次。</small>

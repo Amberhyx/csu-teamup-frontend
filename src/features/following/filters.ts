@@ -9,6 +9,7 @@ export type Filters = {
   campus_id?: string
   city_id?: string
   category: string
+  seeking?: boolean
   q: string
   time: string
   location_type: string
@@ -31,6 +32,7 @@ export function readFilters(path: string): Filters {
     school_id: p.get('school_id') || undefined,
     campus_id: p.get('campus_id') || undefined,
     city_id: p.get('city_id') || undefined,
+    seeking: p.get('seeking') === 'true',
     category: p.get('category') || '',
     q: p.get('q') || '',
     evening: p.get('evening') === 'true',
@@ -50,6 +52,7 @@ export function discoverPath(f: Filters) {
     campus_id: f.campus_id,
     city_id: f.city_id,
     category: f.category,
+    seeking: f.seeking ? 'true' : undefined,
     q: f.q,
     evening: f.evening ? 'true' : undefined,
     hide_conflicts: f.hide_conflicts ? 'true' : undefined,
@@ -68,6 +71,7 @@ export function payload(f: Filters) {
     campus_id,
     city_id,
     category,
+    seeking: !!f.seeking,
     q: q.trim(),
     fee_type: f.fee_type || '',
     evening: !!f.evening,

@@ -100,6 +100,9 @@ export function DiscoverFeed({
   const items = data?.items ?? []
   const visible = tag ? items.filter((item) => item.tags?.includes(tag)) : items
   const entry = visible.length ? 'RESULTS' : 'EMPTY'
+  const feedRef = useRef<HTMLDivElement>(null)
+  const [pull, setPull] = useState(0)
+  const [refreshing, setRefreshing] = useState(false)
   const subscribeRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const node = subscribeRef.current
@@ -113,6 +116,51 @@ export function DiscoverFeed({
     observer.observe(node)
     return () => observer.disconnect()
   }, [entry, active, data, busy, error])
+  useEffect(() => {
+    const node = feedRef.current
+    if (!active || !node || busy) return
+    let origin: Touch | undefined
+    let distance = 0
+    function cancel() {
+      origin = undefined
+      distance = 0
+      setPull(0)
+    }
+    function start(event: TouchEvent) {
+      cancel()
+      if (window.scrollY <= 0 && event.touches.length === 1) origin = event.touches[0]
+    }
+    function move(event: TouchEvent) {
+      if (!origin) return
+      const point = event.touches[0]
+      if (!point || event.touches.length !== 1 || window.scrollY > 0) return cancel()
+      const dy = point.clientY - origin.clientY
+      const dx = Math.abs(point.clientX - origin.clientX)
+      if (Math.max(dx, Math.abs(dy)) < 5 && !distance) return
+      if (dy <= dx) return cancel()
+      if (event.cancelable) event.preventDefault()
+      distance = Math.min(80, dy * 0.6)
+      setPull(distance)
+    }
+    function finish() {
+      const refresh = distance >= 54
+      cancel()
+      if (refresh) {
+        setRefreshing(true)
+        void load().finally(() => setRefreshing(false))
+      }
+    }
+    node.addEventListener('touchstart', start, { passive: true })
+    node.addEventListener('touchmove', move, { passive: false })
+    node.addEventListener('touchend', finish)
+    node.addEventListener('touchcancel', cancel)
+    return () => {
+      node.removeEventListener('touchstart', start)
+      node.removeEventListener('touchmove', move)
+      node.removeEventListener('touchend', finish)
+      node.removeEventListener('touchcancel', cancel)
+    }
+  }, [active, busy, load])
   const scoped = scope !== 'all'
   const f = readFilters(path)
   const undated = (team: Results['items'][number]) =>
@@ -132,29 +180,24 @@ export function DiscoverFeed({
     ? '没有找到「' + tag + '」相关的招募'
     : keyword
       ? '没有找到“' + keyword + '”相关的招募'
-      : filtered
-        ? '暂时没有符合条件的招募'
-        : scoped
-          ? (scope === 'school' ? '本校' : '该城市') + '暂时没有招募'
-          : me?.verification.verified
-            ? '暂时没有可参与的招募'
-            : '暂时没有公开招募'
+      : f.seeking
+        ? '暂时没有符合条件的求组队帖'
+        : filtered
+          ? '暂时没有符合条件的招募'
+          : scoped
+            ? (scope === 'school' ? '本校' : '该城市') + '暂时没有招募'
+            : me?.verification.verified
+              ? '暂时没有可参与的招募'
+              : '暂时没有公开招募'
 
   return (
-    <div className="discover-feed">
-      <div className="feed-heading spread">
-        <h2>{scoped ? (scope === 'school' ? '本校招募' : '同城招募') : '最新招募'}</h2>
-        {!!visible.length && subscribe}
-        <button
-          className="link-button refresh-feed"
-          type="button"
-          disabled={busy}
-          onClick={() => void load()}
-        >
-          <Icon name="refresh" size={15} />
-          {busy ? '更新中' : '刷新'}
-        </button>
-      </div>
+    <div className="discover-feed" ref={feedRef}>
+      {(pull > 0 || refreshing) && (
+        <div role="status" className="discover-pull" style={{ height: refreshing ? 44 : pull }}>
+          <Icon name="refresh" size={16} />
+          {refreshing ? '正在刷新…' : pull >= 54 ? '松开刷新' : '下拉刷新'}
+        </div>
+      )}
       <Failure error={error} retry={() => void load()} />
       {!data && !error && (
         <div className="discover-feed-loading">
@@ -169,9 +212,16 @@ export function DiscoverFeed({
             active && <VerificationGuide me={me} path={path} browse={() => void load()} explain={explain} />
           ) : (
             <>
-              <Link className="button" to={query('/publish', { category: f.category, keyword: f.q })}>
+              <Link
+                className="button"
+                to={query('/publish', {
+                  category: f.category,
+                  keyword: f.q,
+                  seeking: f.seeking ? 'true' : undefined,
+                })}
+              >
                 <Icon name="plus" size={17} />
-                发起招募
+                {f.seeking ? '发布求组队' : '发起招募'}
               </Link>
             </>
           )}
@@ -198,6 +248,7 @@ export function DiscoverFeed({
               ))}
             </>
           )}
+          {!!visible.length && subscribe}
           {data.next_cursor && (
             <button className="button" disabled={busy} onClick={() => void load(data)}>
               {busy ? '加载中…' : '加载更多'}

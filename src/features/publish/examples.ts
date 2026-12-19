@@ -21,11 +21,6 @@ export const examples: Record<string, Example> = {
     description: '打两三局，能开语音更好，输赢都放轻松。',
     tags: ['休闲开黑', '排位上分', '语音交流', '固定队'],
   },
-  INTEREST: {
-    title: '周末去岳麓山拍日落',
-    description: '从南门出发，沿途拍照，手机和相机都可以。',
-    tags: ['摄影', '户外', '零基础', '一起创作'],
-  },
   OTHER: {
     title: '周末一起逛校园市集',
     description: '在校门口集合，逛一小时左右，结束后自由安排。',

@@ -598,6 +598,9 @@ dialog.feedback-dialog > .panel {
   padding-left: 32px;
   font-size: .88rem;
 }
+.editor-page .competition-types {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .editor-page .choice-grid button {
   display: flex;
   align-items: center;

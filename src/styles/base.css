@@ -91,6 +91,11 @@ legend {
   padding: 0;
 }
 .app-shell {
+  --app-font: 'Inter Variable', 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  font-family: var(--app-font);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   --ink: #1a2b29;
   --muted: #586b67;
   --line: #dfe6e2;
@@ -123,9 +128,12 @@ legend {
 .app-shell .heading > :not(.title-group, h1) {
   flex-shrink: 0;
 }
+.app-shell :where(h1, h2, h3, b, strong) {
+  font-weight: 600;
+}
 .app-shell .button {
   border-radius: 10px;
-  font-weight: 600;
+  font-weight: 550;
 }
 .app-shell .button.primary:hover:where(:not(:disabled)) {
   background: var(--blue-dark);
@@ -193,9 +201,9 @@ legend {
   gap: .36em;
   color: #174f43;
   font-size: 1.5rem;
-  font-weight: 750;
-  line-height: 1;
-  letter-spacing: .055em;
+  font-weight: 680;
+  line-height: 1.15;
+  letter-spacing: .02em;
   white-space: nowrap;
 }
 .brand-mark img {
@@ -268,9 +276,8 @@ button.action,
 .link-button,
 .segments button,
 .choice-grid button {
-  font-family: 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
+  font-family: var(--app-font, 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif);
   font-weight: 500;
-  letter-spacing: 0.025em;
 }
 button:is(:disabled, [aria-disabled='true'])[aria-busy='true'] {
   cursor: progress;

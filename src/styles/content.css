@@ -18,7 +18,7 @@
 .segments button[aria-pressed='true'] {
   background: white;
   color: var(--blue-dark);
-  font-weight: 700;
+  font-weight: 600;
 }
 .search-box {
   display: flex;
@@ -69,14 +69,14 @@
 }
 .team-meta,
 .team-foot {
-  font-size: .88rem;
   color: var(--muted);
 }
 .team-meta {
+  font-size: 14px;
   display: flex;
   align-items: flex-start;
   gap: 7px;
-  line-height: 1.55;
+  line-height: 1.5;
 }
 .team-meta svg {
   margin-top: 2px;
@@ -119,17 +119,23 @@
 .favorite-toggle[aria-pressed='true'] { color: var(--blue-dark); }
 .favorite-toggle[aria-pressed='true'] svg { fill: currentColor; }
 .team-top {
-  font-size: .84rem;
+  font-size: 13px;
   color: var(--muted);
 }
 .team-top .inline {
-  flex-wrap: wrap;
   gap: 5px 10px;
+}
+.team-top .inline:first-child {
+  flex-wrap: wrap;
+}
+.team-top .inline:last-child {
+  flex: none;
 }
 .team-top strong {
   flex: none;
   white-space: nowrap;
-  font-size: .9rem;
+  font-size: 14px;
+  font-weight: 550;
 }
 .vacancies {
   color: var(--green);
@@ -149,7 +155,7 @@
   align-items: center;
   gap: 5px;
   color: var(--blue-dark);
-  font-weight: 600;
+  font-weight: 550;
 }
 .app-shell .team-card h2 {
   margin: 12px 0 10px;
@@ -157,23 +163,25 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  line-height: 1.48;
-  font-size: 1.15rem;
+  line-height: 1.45;
+  font-size: 1.2rem;
   text-wrap: balance;
 }
 .team-needs {
   color: var(--blue);
-  font-size: .92rem;
+  font-size: 14px;
+  font-weight: 450;
   margin: -4px 0 10px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .team-foot {
+  font-size: 13px;
   margin-top: auto;
   padding-top: 16px;
   gap: 6px;
-  font-size: .83rem;
+  font-variant-numeric: tabular-nums;
   position: relative;
 }
 .team-foot::before {

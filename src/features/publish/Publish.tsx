@@ -10,6 +10,7 @@ import {
 } from '../../shared/model'
 import { Empty, Failure, Skeleton } from '../../shared/ui/Feedback'
 import { Header } from '../../shared/ui/Layout'
+import { seekingDefaults } from './form'
 import { Editor } from './Editor'
 
 export default function Publish({ me, error, reloadMe }: { me?: Me; error?: Error; reloadMe: () => void }) {
@@ -97,7 +98,11 @@ export default function Publish({ me, error, reloadMe }: { me?: Me; error?: Erro
         (sample
           ? { category: sample.code }
           : keyword || selected
-            ? { ...(selected && { category: selected.code }), ...(keyword && { title: keyword }) }
+            ? {
+                ...(selected && { category: selected.code }),
+                ...(selected?.code === 'COMPETITION' && params.get('seeking') === 'true' && seekingDefaults),
+                ...(keyword && { title: keyword }),
+              }
             : undefined)
       }
     />

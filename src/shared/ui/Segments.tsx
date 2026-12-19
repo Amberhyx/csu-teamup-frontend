@@ -18,7 +18,7 @@ export function Segments({
   return (
     <div className={'segments ' + className} role="group" aria-label={label}>
       {options.map(([key, caption]) => (
-        <button type="button" key={key} disabled={disabled} aria-pressed={value === key} onClick={() => onChange(key)}>
+        <button type="button" key={key} data-value={key} disabled={disabled} aria-pressed={value === key} onClick={() => onChange(key)}>
           {caption}
         </button>
       ))}
