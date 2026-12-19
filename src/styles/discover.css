@@ -457,7 +457,6 @@
 }
 @media (max-height:500px) {
   .discover-controls {top:-105px}
-  .discover-controls:has(.discover-dropdown){top:-105px}
   .discover-dropdown {max-height:calc(100dvh - var(--menu-top) - 8px)}
   .discover-filter-actions {padding-block:6px}
 }

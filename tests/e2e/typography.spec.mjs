@@ -1,5 +1,24 @@
 import { test, expect, checkView, button } from './fixture.mjs'
 
+async function expectAboveNav(page, target) {
+  await page.evaluate(() => document.fonts.ready.then(() => true))
+  const bottom = await target.evaluate((el) => el.getBoundingClientRect().bottom)
+  const navTop = await page.locator('.bottom-nav').evaluate((el) => el.getBoundingClientRect().top)
+  expect(bottom).toBeLessThanOrEqual(navTop)
+}
+
+test('手机发现页的公开招募引导在底栏上方完整显示', async ({ app }) => {
+  const page = await app.page(null, true)
+  await page.setViewportSize({ width: 393, height: 760 })
+  await page.goto('/')
+  await expect(button(page, '继续浏览公开招募')).toBeVisible()
+  await checkView(page, 'public-empty')
+  await expectAboveNav(page, button(page, '订阅此类招募'))
+  await page.setViewportSize({ width: 320, height: 640 })
+  await checkView(page, 'public-small')
+  await expectAboveNav(page, button(page, '订阅此类招募'))
+})
+
 test('招募卡片的中文、数字和英文混排适配不同宽度', async ({ app }) => {
   await app.publish(
     {
@@ -46,6 +65,7 @@ test('招募卡片的中文、数字和英文混排适配不同宽度', async ({
   })
   expect(families).toEqual(expect.arrayContaining(['Inter Variable', 'Noto Sans SC Variable']))
   await checkView(page, 'discover')
+  await expectAboveNav(page, page.locator('.team-card').last())
   for (const width of [320, 736]) {
     await page.setViewportSize({ width, height: width === 320 ? 640 : 901 })
     const stars = page.locator('.team-top .favorite-toggle')
