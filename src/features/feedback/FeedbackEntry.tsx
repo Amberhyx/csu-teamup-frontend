@@ -67,12 +67,12 @@ function FeedbackDialog({ onClose }: { onClose: () => void }) {
       closeDisabled={action.busy}
     >
       {submitted ? (
-        <div className="form-grid">
+        <div className="form-grid feedback-done">
           <p role="status">感谢你的反馈。管理员回复后，你会收到站内消息。</p>
           <Link className="button primary" to={'/me/feedback/' + submitted}>查看这条反馈</Link>
         </div>
       ) : (
-        <form className="form-grid" onSubmit={(e) => {
+        <form className="form-grid feedback-form" onSubmit={(e) => {
           e.preventDefault()
           if (!ready) return
           void action.run(async () => {
@@ -82,7 +82,7 @@ function FeedbackDialog({ onClose }: { onClose: () => void }) {
             setSubmitted(item.id)
           })
         }}>
-          <div>
+          <div className="feedback-step">
             <Field label="问题或建议">
               <textarea
                 rows={4}
@@ -106,12 +106,9 @@ function FeedbackDialog({ onClose }: { onClose: () => void }) {
             onPendingChange={(delta) => setPending((count) => count + delta)}
             disabled={action.busy}
           />
-          <small>文字和图片至少提供一项。请先遮挡截图中的隐私信息。</small>
+          <p className="feedback-tip">文字和图片至少提供一项。请先遮挡截图中的隐私信息。</p>
           <Failure error={action.error} />
-          <div className="spread">
-            {action.busy ? <span /> : (
-              <Link className="link-button accent" to="/me/feedback" onClick={onClose}>我的反馈</Link>
-            )}
+          <div className="dialog-actions feedback-actions">
             <button className="button primary" disabled={!ready}>
               {pending ? '图片上传中…' : action.busy ? '正在提交…' : '提交反馈'}
             </button>
