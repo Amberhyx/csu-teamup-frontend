@@ -34,6 +34,9 @@
   .discover-top {
     padding-inline: 22px;
   }
+  .discover-publish {
+    right: max(22px, calc((100vw - 580px) / 2 + 22px));
+  }
 }
 @media (width < 900px) {
   .discover-controls {
@@ -41,17 +44,12 @@
     row-gap: 4px;
     margin-bottom: 8px;
   }
-  .discover-header .brand-mark {
-    font-size: 20px;
-  }
-  .discover-actions :is(.discover-publish, .feedback-trigger),
-  .discover-query .school-picker {
+  .discover-query {
     min-height: 38px;
-    font-size: 13px;
   }
-  .discover-actions .discover-publish {
-    padding: 6px 13px;
-    font-size: 14px;
+  .discover-query .school-picker {
+    min-height: 36px;
+    font-size: 13px;
   }
   .app-shell .discover-query .search-box input,
   .discover-query .search-box .link-button {
@@ -63,10 +61,10 @@
     font-size: 15px;
   }
   .browse-filters {
-    padding-block: 4px 6px;
+    padding-block: 3px 5px;
   }
   .browse-filters button {
-    min-height: 32px;
+    min-height: 30px;
     font-size: 13px;
   }
   .discover-feed-results {
@@ -140,10 +138,13 @@
   .discover-page .tab-page {
     padding-bottom: calc(67px + env(safe-area-inset-bottom));
   }
+  .discover-page .tab-page:not(:has(.feed-empty)) {
+    padding-bottom: calc(112px + env(safe-area-inset-bottom));
+  }
 }
 @media (width < 900px) and (height <= 500px) {
   .discover-controls {
-    top: -92px;
+    top: -48px;
   }
 }
 @media (max-width: 359px) {
@@ -151,6 +152,10 @@
   .discover-top {
     padding-inline: 12px;
   }
+  .discover-publish {
+    right: 12px;
+  }
+  .categories { gap: 14px; }
   .categories button { font-size: 14px; }
   .team-top,
   .team-top .inline {

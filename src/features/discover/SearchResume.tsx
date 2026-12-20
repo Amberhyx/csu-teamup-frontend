@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useAction, useCommand, useResource } from '../../shared/hooks'
 import { query } from '../../shared/api'
@@ -49,11 +50,17 @@ export function VerificationGuide({
   path,
   browse,
   explain,
+  secondary,
+  canBrowse = true,
+  onClear,
 }: {
   me?: Me
   path: string
   browse: () => void
   explain: () => void
+  secondary?: ReactNode
+  canBrowse?: boolean
+  onClear?: () => void
 }) {
   const next = query('/me/verification', { discovery: '1', return_to: discoverPath(readFilters(path)) })
   const state = me?.verification.status || ''
@@ -66,18 +73,32 @@ export function VerificationGuide({
   return (
     <>
       <p>你现在浏览的是公开招募。校园认证后，可以查看向你开放的本校和同城队伍。</p>
-      {label[state] ? (
-        <Link className="button primary" to={next}>
-          {label[state]}
-        </Link>
-      ) : (
-        <button type="button" className="button primary" onClick={explain}>
-          了解认证
-        </button>
+      <div className="feed-empty-actions">
+        {label[state] ? (
+          <Link className="button primary" to={next}>
+            {label[state]}
+          </Link>
+        ) : (
+          <button type="button" className="button primary" onClick={explain}>
+            了解认证
+          </button>
+        )}
+        {secondary}
+      </div>
+      {(canBrowse || onClear) && (
+        <div className="feed-empty-links">
+          {onClear && (
+            <button type="button" className="link-button" onClick={onClear}>
+              清除筛选
+            </button>
+          )}
+          {canBrowse && (
+            <button type="button" className="link-button" onClick={browse}>
+              继续浏览公开招募
+            </button>
+          )}
+        </div>
       )}
-      <button type="button" className="link-button" onClick={browse}>
-        继续浏览公开招募
-      </button>
     </>
   )
 }

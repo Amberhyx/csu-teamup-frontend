@@ -165,11 +165,12 @@ export function DiscoverFeed({
   const f = readFilters(path)
   const undated = (team: Results['items'][number]) =>
     f.hide_conflicts && ['FLEXIBLE', 'RECURRING'].includes(team.time_type)
+  const empty = !!data && !visible.length && !error && !busy && !data.next_cursor
   const subscribe = active && (
     <button
       ref={subscribeRef}
       type="button"
-      className="link-button accent"
+      className={empty ? 'button empty-secondary' : 'link-button accent'}
       onClick={() => onSubscribe(entry)}
     >
       <Icon name="bell" size={16} />
@@ -204,32 +205,46 @@ export function DiscoverFeed({
           <Skeleton />
         </div>
       )}
-      {data && !visible.length && !error && !busy && !data.next_cursor && (
+      {empty && (
         <div className="feed-empty" role="status">
           <CampusScene />
           <h2>{emptyTitle}</h2>
           {!me?.verification.verified ? (
-            active && <VerificationGuide me={me} path={path} browse={() => void load()} explain={explain} />
+            active && (
+              <VerificationGuide
+                me={me}
+                path={path}
+                browse={() => void load()}
+                explain={explain}
+                secondary={subscribe}
+                canBrowse={filtered || scoped}
+                onClear={filtered ? clear : undefined}
+              />
+            )
           ) : (
             <>
-              <Link
-                className="button"
-                to={query('/publish', {
-                  category: f.category,
-                  keyword: f.q,
-                  seeking: f.seeking ? 'true' : undefined,
-                })}
-              >
-                <Icon name="plus" size={17} />
-                {f.seeking ? '发布求组队' : '发起招募'}
-              </Link>
+              <div className="feed-empty-actions">
+                <Link
+                  className="button primary"
+                  to={query('/publish', {
+                    category: f.category,
+                    keyword: f.q,
+                    seeking: f.seeking ? 'true' : undefined,
+                  })}
+                >
+                  <Icon name="plus" size={17} />
+                  {f.seeking ? '发布求组队' : '发起招募'}
+                </Link>
+                {subscribe}
+              </div>
+              {filtered && (
+                <div className="feed-empty-links">
+                  <button type="button" className="link-button" onClick={clear}>
+                    清除筛选
+                  </button>
+                </div>
+              )}
             </>
-          )}
-          {subscribe}
-          {filtered && (
-            <button className="link-button" onClick={clear}>
-              清除筛选
-            </button>
           )}
         </div>
       )}

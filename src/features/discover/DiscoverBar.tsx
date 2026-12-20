@@ -13,10 +13,9 @@ import {
   type Selection,
 } from './filterOptions'
 
-type Menu = 'competition' | 'sort' | 'time' | 'filter'
+type Menu = 'sort' | 'time' | 'filter'
 type Changes = Record<string, string>
-const names = { competition: '竞赛组队方式', sort: '排序', time: '时间', filter: '筛选招募' }
-const modes = { '': '找队伍', true: '求组队' }
+const names = { sort: '排序', time: '时间', filter: '筛选招募' }
 
 export function DiscoverBar({
   categories,
@@ -76,8 +75,7 @@ export function DiscoverBar({
     const host = root.current
     if (!host || !menu) return
     const measure = () => {
-      const anchor = menu === 'competition' ? nav.current : host
-      const top = anchor?.getBoundingClientRect().bottom || 0
+      const top = host.getBoundingClientRect().bottom || 0
       host.style.setProperty('--menu-top', top + 'px')
     }
     measure()
@@ -136,37 +134,40 @@ export function DiscoverBar({
   return (
     <div className="discover-bar" ref={root}>
       <div className="categories" ref={nav} role="group" aria-label="招募分类">
-        {[{ code: '', name: '推荐' }, ...categories].map(({ code, name }) => {
-          const competition = code === 'COMPETITION'
-          return (
-            <button
-              key={code}
-              type="button"
-              aria-pressed={category === code}
-              aria-expanded={competition ? menu === 'competition' : undefined}
-              aria-haspopup={competition ? 'dialog' : undefined}
-              onClick={(e) => {
-                if (competition) toggle('competition', e.currentTarget)
-                else apply({ category: code, seeking: '', tag: '', view: '' })
-              }}
-            >
-              {name}
-              {competition && <Icon name="down" size={13} />}
-            </button>
-          )
-        })}
+        {[{ code: '', name: '推荐' }, ...categories].map(({ code, name }) => (
+          <button
+            key={code}
+            type="button"
+            aria-pressed={category === code}
+            onClick={() => apply({ category: code, seeking: '', tag: '', view: '' })}
+          >
+            {name}
+          </button>
+        ))}
       </div>
       <div className="browse-filters">
         <div className="quick-filters">
           {category === 'COMPETITION' && (
-            <button
-              type="button"
-              data-chosen="true"
-              aria-label={'切换竞赛方式，当前' + (seeking ? '求组队' : '找队伍')}
-              onClick={(event) => toggle('competition', event.currentTarget)}
-            >
-              {seeking ? '求组队' : '找队伍'}
-            </button>
+            <div className="competition-switch" role="group" aria-label="竞赛组队方式">
+              <button
+                type="button"
+                aria-pressed={!seeking}
+                onClick={() =>
+                  apply({ ...(seeking ? resetSelection : {}), category: 'COMPETITION', seeking: '', tag: '', view: '' })
+                }
+              >
+                找队伍
+              </button>
+              <button
+                type="button"
+                aria-pressed={seeking}
+                onClick={() =>
+                  apply({ ...resetSelection, category: 'COMPETITION', seeking: 'true', tag: '', view: '' })
+                }
+              >
+                求组队
+              </button>
+            </div>
           )}
           {!seeking && (
             <>
@@ -193,16 +194,6 @@ export function DiscoverBar({
         <>
           <div className="discover-shade" aria-hidden="true" onClick={() => setMenu(undefined)} />
           <div key={menu} className={'discover-dropdown ' + menu} role="dialog" aria-label={names[menu]}>
-            {menu === 'competition' &&
-              optionList(modes, seeking ? 'true' : '', (value) =>
-                apply({
-                  ...(value || seeking ? resetSelection : {}),
-                  category: 'COMPETITION',
-                  seeking: value,
-                  tag: '',
-                  view: '',
-                }),
-              )}
             {menu === 'sort' && optionList(sorts, applied.sort, (sort) => apply({ sort }))}
             {menu === 'time' && <QuickTime value={day} apply={apply} render={optionList} />}
             {menu === 'filter' && (

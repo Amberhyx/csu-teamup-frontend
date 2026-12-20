@@ -130,16 +130,20 @@ export function StudentApp() {
                     </Link>
                     <nav className="bottom-nav" aria-label="主导航">
                         {tabs.map(([path, label, icon]) => (
-                            <NavLink to={paths[path] || path} key={path} end={path === '/me'}>
-                                <span className="nav-icon">
-                                    <Icon name={icon} size={21}/>
-                                    {icon === 'bell' && !!badge && (
-                                        <span className="nav-count" aria-label={badge + ' 条未读'}>
-                                            {badge > 99 ? '99+' : badge}
+                            <NavLink to={paths[path] || path} key={path} end={path === '/' || path === '/me'}>
+                                {({isActive}) => (
+                                    <>
+                                        <span className="nav-icon">
+                                            <Icon name={icon} size={21} filled={isActive}/>
+                                            {icon === 'bell' && !!badge && (
+                                                <span className="nav-count" aria-label={badge + ' 条未读'}>
+                                                    {badge > 99 ? '99+' : badge}
+                                                </span>
+                                            )}
                                         </span>
-                                    )}
-                                </span>
-                                {label}
+                                        {label}
+                                    </>
+                                )}
                             </NavLink>
                         ))}
                     </nav>

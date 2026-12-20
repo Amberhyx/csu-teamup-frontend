@@ -41,13 +41,13 @@
   justify-content: center;
   flex-direction: column;
   gap: 3px;
-  color: var(--muted);
+  color: #6b7c76;
   font-size: 0.8rem;
   border-radius: 10px;
 }
 .bottom-nav a[aria-current] {
   color: var(--blue-dark);
-  font-weight: 600;
+  font-weight: 700;
 }
 .nav-icon {
   position: relative;

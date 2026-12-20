@@ -38,20 +38,26 @@ const icons: Record<string, string> = {
   inbox: 'M4 4h16l2 10v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5L4 4Zm-2 10h6l2 3h4l2-3h6',
   message: 'M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.8 8.8 0 0 1-3.8-.9L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5Z',
 }
-export function Icon({ name, size = 20 }: { name: string; size?: number }) {
+const filledIcons: Record<string, string> = {
+  discover: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm3.8 6.2-2.1 5.5-5.5 2.1 2.1-5.5 5.5-2.1Z',
+  bell: 'M18 8a6 6 0 1 0-12 0c0 4.5-1.5 6.4-2.5 7.4A1 1 0 0 0 4.2 17h15.6a1 1 0 0 0 .7-1.6C19.5 14.4 18 12.5 18 8ZM9.7 19a2.5 2.5 0 0 0 4.6 0H9.7Z',
+  user: 'M12 3a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9ZM4 20c0-3.3 3.6-5.5 8-5.5s8 2.2 8 5.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Z',
+}
+export function Icon({ name, size = 20, filled = false }: { name: string; size?: number; filled?: boolean }) {
+  const solid = filled && filledIcons[name]
   return (
     <svg
       aria-hidden="true"
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      fill={solid ? 'currentColor' : 'none'}
+      stroke={solid ? 'none' : 'currentColor'}
+      strokeWidth={solid ? undefined : '1.7'}
+      strokeLinecap={solid ? undefined : 'round'}
+      strokeLinejoin={solid ? undefined : 'round'}
     >
-      <path d={icons[name] || icons.inbox} />
+      <path d={solid || icons[name] || icons.inbox} fillRule={solid ? 'evenodd' : undefined} />
     </svg>
   )
 }

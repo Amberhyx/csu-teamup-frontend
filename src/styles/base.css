@@ -236,7 +236,7 @@ legend {
   margin-top: 7px;
 }
 .page {
-  padding: 0 18px 24px;
+  padding: 0 16px 24px;
 }
 .tab-page {
   padding-bottom: calc(91px + env(safe-area-inset-bottom));
@@ -363,6 +363,7 @@ button.warn:hover:where(:not(:disabled)) {
   .choice-grid button,
   .search-box,
   .team-card,
+  .discover-publish,
   input:not([type='checkbox']):not([type='radio']),
   select,
   textarea {
@@ -375,7 +376,7 @@ button.warn:hover:where(:not(:disabled)) {
       scale 180ms ease-out;
   }
   :is(.button, button.action, .segments button, .choice-grid button, .link-button, .icon-button):enabled:not([aria-disabled='true']):active,
-  a:is(.button, .link-button, .icon-button):active {
+  a:is(.button, .link-button, .icon-button, .discover-publish):active {
     scale: .975;
     transition-duration: 80ms;
   }

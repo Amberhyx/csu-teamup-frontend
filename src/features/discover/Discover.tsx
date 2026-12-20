@@ -7,12 +7,10 @@ import { categoryOrder, type Category, type Entry, type Me } from '../../shared/
 import { isDate, shanghaiDay } from '../following/filters'
 import { Failure } from '../../shared/ui/Feedback'
 import { Icon } from '../../shared/ui/Icon'
-import { BrandMark } from '../../shared/ui/BrandMark'
 import { Modal } from '../../shared/ui/Modal'
 import { LocationChoice } from '../../shared/ui/SchoolFields'
 import { DiscoverBar } from './DiscoverBar'
 import { filterKeys } from './filterOptions'
-import { FeedbackEntry } from '../feedback/FeedbackEntry'
 import { DiscoverFeed } from './DiscoverFeed'
 import { VerificationHelp } from './SearchResume'
 import { locateCity } from './location'
@@ -128,22 +126,8 @@ export default function Discover({
       <div className="discover-top discover-controls">
         <header className="heading discover-header">
           <h1>
-            <span className="mobile-brand">
-              <BrandMark />
-            </span>
             <span className="desktop-title">发现组队</span>
           </h1>
-          <div className="inline discover-actions">
-            {active && <FeedbackEntry compact />}
-            <Link
-              className="button primary discover-publish"
-              to={seeking ? '/publish?category=COMPETITION&seeking=true' : '/publish'}
-              state={{ from: '/' + (params.size ? '?' + params.toString() : '') }}
-            >
-              <Icon name="plus" size={18} />
-              发布
-            </Link>
-          </div>
         </header>
         <div className="discover-query">
           <button
@@ -288,6 +272,14 @@ export default function Discover({
           />
         </Modal>
       )}
+      <Link
+        className="discover-publish"
+        to={seeking ? '/publish?category=COMPETITION&seeking=true' : '/publish'}
+        state={{ from: '/' + (params.size ? '?' + params.toString() : '') }}
+      >
+        <Icon name="plus" size={17} />
+        发布
+      </Link>
     </div>
   )
 }

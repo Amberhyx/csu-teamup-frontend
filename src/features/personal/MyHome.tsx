@@ -103,7 +103,7 @@ export function MyHome({ me, error, reload }: { me?: Me; error?: Error; reload: 
         </>
       )}
       <Section className="menu-panel">
-        <MenuRow icon="help" label="帮助与反馈" to="/me/help" />
+        <MenuRow icon="help" label="帮助与反馈" hint="意见反馈与常见问题" to="/me/help" />
         {session && <MenuRow icon="flag" label="我的举报" to="/me/reports" />}
       </Section>
     </main>
