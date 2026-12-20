@@ -586,38 +586,38 @@
 .tag-choices button {padding-inline:14px;overflow-wrap:anywhere}
 
 .discover-page .team-card[data-category='COMPETITION'] {
-  --card-tint: #fff3d8;
-  --card-line: #f0dbb0;
-  --card-ink: #855614;
+  --card-tint: #fbf6eb;
+  --card-line: #ebe1cc;
+  --card-ink: #7a5c2e;
 }
 .discover-page .team-card[data-category='SEEKING'] {
-  --card-tint: #ffe8ed;
-  --card-line: #efcbd2;
-  --card-ink: #93455c;
+  --card-tint: #fbf2f4;
+  --card-line: #ebd8dc;
+  --card-ink: #824d5c;
 }
 .discover-page .team-card[data-category='SPORT'] {
-  --card-tint: #def5e9;
-  --card-line: #c0e3d5;
-  --card-ink: #1b6852;
+  --card-tint: #f0f8f4;
+  --card-line: #d6e6de;
+  --card-ink: #2a6352;
 }
 .discover-page .team-card[data-category='GAME'] {
-  --card-tint: #f0eaff;
-  --card-line: #ded4f6;
-  --card-ink: #684ba0;
+  --card-tint: #f6f4fb;
+  --card-line: #e3ddf0;
+  --card-ink: #64538a;
 }
 .discover-page .team-card[data-category='STUDY'] {
-  --card-tint: #e4f2ff;
-  --card-line: #c9dff5;
-  --card-ink: #315f93;
+  --card-tint: #f2f7fb;
+  --card-line: #d9e4ee;
+  --card-ink: #3d6082;
 }
 .discover-page .team-card[data-category='OTHER'] {
-  --card-tint: #ffebde;
-  --card-line: #f2d4c4;
-  --card-ink: #944f32;
+  --card-tint: #fbf4ef;
+  --card-line: #ecded5;
+  --card-ink: #835843;
 }
 .app-shell .discover-page .team-card[data-category] {
-  background: linear-gradient(135deg,var(--card-tint, white), white 95%);
-  border-color:var(--card-line,var(--line));
+  background: linear-gradient(135deg, var(--card-tint, white), white 78%);
+  border-color: var(--card-line, var(--line));
 }
 .discover-page .team-card :is(.team-category,.vacancies,.team-needs) {color:var(--card-ink,var(--blue-dark))}
 .discover-page .team-card .vacancies::before {background:currentColor}
