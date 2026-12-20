@@ -97,7 +97,21 @@
   gap: 0;
   min-width: 0;
   padding: 16px;
+  overflow: hidden;
   background: var(--surface);
+}
+.team-watermark {
+  position: absolute;
+  right: 8px;
+  bottom: 24px;
+  color: var(--blue);
+  opacity: 0.075;
+  pointer-events: none;
+  transform: rotate(-10deg);
+  line-height: 0;
+}
+.team-watermark svg {
+  stroke-width: 1.25;
 }
 .team-card:hover {
   border-color: #8cafa2;
@@ -106,10 +120,11 @@
   position: absolute;
   content: '';
   inset: 0;
-  border-radius: 16px;
+  border-radius: inherit;
 }
 .team-card h2 a:focus-visible::after {
   outline: 2px solid var(--blue);
+  outline-offset: -2px;
 }
 .team-card .favorite-toggle {
   position: relative;
@@ -153,9 +168,14 @@
 .team-category {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: #e4f0ea;
   color: var(--blue-dark);
-  font-weight: 550;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
 }
 .app-shell .team-card h2 {
   margin: 12px 0 10px;

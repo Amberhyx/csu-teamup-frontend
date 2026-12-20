@@ -25,6 +25,9 @@ export function TeamCard({ team }: { team: Recruitment }) {
   const open = team.status === 'OPEN'
   return (
     <article className="panel team-card" data-category={team.seeking ? 'SEEKING' : team.category}>
+      <span className="team-watermark" aria-hidden="true">
+        <Icon name={team.seeking ? 'user' : categoryIcons[team.category]} size={84} />
+      </span>
       <div className="spread team-top">
         <div className="inline">
           <span className="team-category">
